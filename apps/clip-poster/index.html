@@ -1,37 +1,35 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Clip Poster</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clip Poster</title>
 <link rel="stylesheet" href="ui.css">
 <style>
 /* The Windows app is never narrower than 900px. This is only so it can be tried on a phone. */
 @media (max-width: 760px) {
   body { font-size: 16px; }
-  .top { flex-wrap: wrap; gap: 10px; padding: 10px 14px; }
-  .top h1 { margin-right: auto; }
-  .pills { order: 5; width: 100%; margin: 0; gap: 8px 14px; }
-  button { min-height: 44px; }
-  button.link { min-height: 0; }
-  input, select, textarea { font-size: 16px; }
-  .shell { display: block; overflow: auto; }
-  .list { display: flex; gap: 6px; overflow: auto hidden; border-right: 0; border-bottom: 1px solid var(--line); }
-  .list > * { flex: none; }
-  .list .clip { width: 210px; }
-  main { overflow: visible !important; }
-  .detail { grid-template-columns: minmax(0, 1fr); gap: 18px; }
-  .ditem, .prow .slot { grid-template-columns: minmax(0, 1fr); gap: 8px; }
-  .seg { flex-wrap: wrap; }
+  .top { flex-wrap: wrap; height: auto; gap: 8px; padding: 10px 12px; }
+  .top > img { display: none; } .tabs { flex: 1; } .pills { order: 5; width: 100%; margin: 0; }
+  button { min-height: 44px; } button.link { min-height: 0; } input, select, textarea { font-size: 16px; }
+  .shell, body[data-view=setup] .shell { display: block; overflow: auto; padding: 0 12px 12px; }
+  .list { display: flex; gap: 6px; overflow: auto hidden; margin-bottom: 12px; } .list > * { flex: none; } .list .clip { width: 210px; }
+  main, .side, .detail, .scroll { overflow: visible !important; height: auto; } .detail, .setup { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .frame { flex: none; width: min(100%, 250px); min-height: 0; } .scroll { margin: 0; padding: 0; }
+  .ptabs { grid-template-columns: 1fr 1fr; } .ditem, .prow .slot { grid-template-columns: minmax(0, 1fr); gap: 8px; } .seg { flex-wrap: wrap; }
 }
 </style>
 </head>
 <body>
 <header class="top">
-  <h1>Clip Poster</h1>
+  <img src="icon.png" alt="Clip Poster">
+  <div class="tabs" role="tablist" aria-label="Sections">
+    <button class="tab" role="tab" type="button" id="tab-clip" aria-controls="main">Clips</button>
+    <button class="tab" role="tab" type="button" id="tab-posted" aria-controls="main">Posted</button>
+    <button class="tab" role="tab" type="button" id="tab-setup" aria-controls="main">Connections</button>
+  </div>
   <div id="pills" class="pills"></div>
   <button id="scheduleBtn" class="primary" type="button">Schedule all</button>
-  <button id="connectionsBtn" type="button" aria-pressed="false">Connections</button>
 </header>
 <div id="warning" class="banner" role="alert" hidden></div>
 <div class="shell">

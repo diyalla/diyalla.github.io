@@ -85,6 +85,13 @@ select option { background: #1b2420; color: #fff; }
 @media (min-width: 900px) { .apart .pin { display: block; } .stackup { position: absolute; inset: 0 2vw 0 26vw; } .deck { width: min(820px, 54vw, 110vh); } .apart .pin > div:first-child { position: relative; z-index: 2; width: 34vw; height: 100%; display: flex; flex-direction: column; justify-content: space-between; } }
 @media (max-width: 899px) { .deck { width: 74vw; } }
 
+/* ---------- the Christmas stream ---------- */
+#christmas-stream { padding: clamp(56px, 8vw, 120px) 0 clamp(64px, 9vw, 130px); } .top2 { padding: 0 var(--pad); display: grid; gap: 18px 48px; margin-bottom: clamp(28px, 4vw, 52px); } .top2 h2 { font-size: clamp(2.4rem, 5vw, 5rem); max-width: 11em; text-wrap: balance; } .top2 p { color: var(--soft); max-width: 30em; font-size: 1.12rem; }
+#xmas-set { width: min(100%, calc(84vh * 16 / 9)); margin: 0 auto; } #xmas-set iframe { inset: 0; width: 100%; height: 100%; border: 0; pointer-events: none; color-scheme: light; }
+.under { padding: 10px var(--pad) 0; display: grid; gap: 10px 24px; } .under .acts { margin: 0; } .pair { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } .under .note { min-height: 1.5em; }
+.window { display: grid; gap: 28px 48px; padding: clamp(56px, 8vw, 110px) var(--pad) 0; align-items: center; } .window h3 { font-size: clamp(1.9rem, 3.4vw, 3.2rem); } .window p { margin-top: 14px; color: var(--soft); max-width: 26em; } .window img { width: 100%; height: auto; }
+@media (min-width: 900px) { .top2 { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); align-items: end; } .under { grid-template-columns: minmax(0, 1fr) auto; } .under .note { grid-column: 1 / -1; } .window { grid-template-columns: minmax(0, 1fr) minmax(0, 2.4fr); } }
+
 /* ---------- Clip Poster: the colour goes when the internet does ---------- */
 #clip-poster { background: #d3301b; color: #fff; --soft: #ffdcd4; padding-top: clamp(28px, 4vw, 56px); transition: background-color .7s; display: grid; gap: 28px; }
 #clip-poster.offline { background: #3a3b3c; --soft: #c4c6c7; } #clip-poster .view iframe { transition: filter .7s; } #clip-poster.offline .view iframe { filter: saturate(.25) brightness(.86); }

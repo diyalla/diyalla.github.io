@@ -12,7 +12,9 @@ const LIMIT = { youtube: 5000, tiktok: 2200, instagram: 2200, snapchat: 160 };
 let S = null;                 // latest snapshot from the app
 let view = null;              // 'clip', 'posted' or 'setup'
 let current = null;           // clip id
-let preview = 'cover';
+let preview = 'post';       // 'post' (as it looks in the app), 'cover' or 'video'
+let plat = 'youtube';        // the platform whose text is open
+let lastClip = null;
 let when = 'best';
 let whenAt = '';
 const picks = {};             // clip -> { platform: true/false }
@@ -63,6 +65,7 @@ function edit(c, p, patch) {
   e[p] = { ...(e[p] || c.drafts[p] || {}), ...patch };
   clearTimeout(timers[c.id + p]);
   timers[c.id + p] = setTimeout(() => flush(c.id, p), 350);
+  drawPost(c); drawTiles(c);
 }
 async function flush(id, p) {
   clearTimeout(timers[id + p]); delete timers[id + p];
@@ -96,10 +99,11 @@ function describe(e, prog) {
 function drawTop() {
   const left = S.connections.usage;
   $('pills').replaceChildren(
-    ...PLATFORMS.map((p) => { const a = S.accounts[p]; const out = a && S.lost[p]; const t = out ? `${NAME[p]}: sign in again in Connections` : a ? `${NAME[p]}: ${a.handle || a.name}` : `${NAME[p]}: not connected`; return h('span', { class: `pill${out ? ' out' : a ? ' on' : ''}`, title: t }, icon(p), h('span', { class: 'txt' }, out ? `${NAME[p]} signed out` : a ? NAME[p] : `${NAME[p]} off`)); }),
-    ...(left ? [h('span', { class: 'pill num', title: 'TikTok, Instagram and Spotlight posts left this month on bundle.social' }, `${left.remaining} of ${left.limit} posts left`)] : []),
+    ...PLATFORMS.map((p) => { const a = S.accounts[p]; const out = a && S.lost[p]; const t = out ? `${NAME[p]}: sign in again in Connections` : a ? `${NAME[p]}: ${a.handle || a.name}` : `${NAME[p]}: not connected`; return h('button', { class: 'pill', type: 'button', title: t, 'aria-label': t, onclick: () => go('setup') }, h('span', { class: `dot${out ? ' warn' : a ? ' ok' : ''}` }), h('span', { class: 'txt' }, out ? `${NAME[p]} signed out` : NAME[p])); }),
+    ...(left ? [h('span', { class: 'pill left num', title: 'TikTok, Instagram and Spotlight posts left this month on bundle.social' }, `${left.remaining} of ${left.limit} posts left`)] : []),
   );
-  $('connectionsBtn').setAttribute('aria-pressed', String(view === 'setup'));
+  document.body.dataset.view = view;
+  for (const v of TABS) { const b = $(`tab-${v}`); b.setAttribute('aria-selected', String(v === view)); b.tabIndex = v === view ? 0 : -1; }
   const waiting = S.clips.some((c) => !c.broken && PLATFORMS.some((p) => !c.history[p]));
   $('scheduleBtn').hidden = !PLATFORMS.some((p) => S.accounts[p]);
   $('scheduleBtn').disabled = planning || S.scheduling > 0 || !waiting;
@@ -109,10 +113,10 @@ function drawTop() {
 }
 function drawList() {
   const list = $('list'); const top = list.scrollTop; const focused = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.clip;
-  const none = !S.clips.length && h('p', { class: 'empty' }, S.folderError ? 'No clips to show.' : 'Finished clips show up here as soon as their folder has a video in it.');
-  const past = S.posted.length ? [h('h2', { class: 'past' }, 'Posted'), ...S.posted.map((c) => h('button', { class: 'clip old', type: 'button', 'data-clip': c.id, 'aria-current': String(view === 'posted' && c.id === current), onclick: () => { open(c.id); view = 'posted'; draw(); } },
-    c.thumb ? h('img', { class: 'thumb', src: c.thumb, alt: '', loading: 'lazy' }) : h('span', { class: 'thumb' }), h('span', null, h('span', { class: 'name' }, c.name), h('span', { class: 'meta' }, h('br'), `Cleared ${shortDay(c.at)}`))))] : [];
-  list.replaceChildren(...(none ? [none] : []), ...S.clips.map((c) => {
+  const old = view === 'posted'; const none = !(old ? S.posted : S.clips).length && h('p', { class: 'empty' }, old ? 'Nothing here yet.' : S.folderError ? 'No clips to show.' : 'Finished clips show up here as soon as their folder has a video in it.');
+  const past = old ? S.posted.map((c) => h('button', { class: 'clip old', type: 'button', 'data-clip': c.id, 'aria-current': String(c.id === current), onclick: () => open(c.id, 'posted') },
+    c.thumb ? h('img', { class: 'thumb', src: c.thumb, alt: '', loading: 'lazy' }) : h('span', { class: 'thumb' }), h('span', null, h('span', { class: 'name' }, c.name), h('span', { class: 'meta' }, h('br'), `Cleared ${shortDay(c.at)}`)))) : [];
+  list.replaceChildren(...(none ? [none] : []), ...(old ? [] : S.clips).map((c) => {
     const missing = c.broken ? 'Folder could not be read' : [!c.cover && 'cover', !PLATFORMS.some((p) => c.fields[p] || c.drafts[p]) && 'text'].filter(Boolean).join(' or ');
     return h('button', { class: 'clip', type: 'button', 'data-clip': c.id, 'aria-current': String(view === 'clip' && c.id === current), onclick: () => open(c.id) },
       c.cover ? h('img', { class: 'thumb', src: c.cover, alt: '', loading: 'lazy' }) : c.video ? h('video', { class: 'thumb', src: `${c.video}#t=1`, preload: 'metadata', muted: true, tabIndex: -1 }) : h('span', { class: 'thumb' }),
@@ -128,20 +132,25 @@ function drawList() {
 }
 
 // ---- one clip ------------------------------------------------------------------
-function open(id) { flushAll(); current = id; view = 'clip'; preview = 'cover'; for (const k of Object.keys(drawn)) delete drawn[k]; $('main').replaceChildren(); draw(); }
+const TABS = ['clip', 'posted', 'setup'];
+function go(v) { if (!S || v === view) return; if (view === 'clip') lastClip = current; if (v === 'setup') { flushAll(); view = v; $('main').replaceChildren(); draw(); return; } const all = v === 'posted' ? S.posted : S.clips; const id = v === 'clip' && all.some((c) => c.id === lastClip) ? lastClip : all[0] && all[0].id; open(id, v); }
+function open(id, v = 'clip') { flushAll(); current = id; view = v; if (v === 'clip') plat = firstPlat(); for (const k of Object.keys(drawn)) delete drawn[k]; $('main').replaceChildren(); delete $('main').dataset.clip; draw(); }
+// Open the platform that needs you first: one that failed, else the first one still to post.
+function firstPlat() { const c = clip(); if (!c || c.broken) return 'youtube'; return PLATFORMS.find((p) => (c.history[p] || {}).state === 'failed') || PLATFORMS.find((p) => !c.history[p]) || 'youtube'; }
 function canPick(c, p) { return !c.history[p] && (S.progress[c.id] || {})[p] == null && !!S.accounts[p]; }
 function picked(c, p) { const mine = picks[c.id] || {}; return canPick(c, p) && (p in mine ? mine[p] : !!(c.fields[p] || c.drafts[p])); }
 
 function drawClip() {
   const c = clip();
   const main = $('main');
-  if (!c) { main.replaceChildren(h('div', { class: 'scroll' }, h('p', { class: 'dim' }, 'Pick a clip on the left.'))); return; }
-  if (c.broken) { main.replaceChildren(h('div', { class: 'scroll' }, h('h2', null, c.name), h('p', { class: 'say bad' }, `This folder could not be read: ${c.broken}`))); return; }
+  if (!c) { main.replaceChildren(h('div', { class: 'panel solo' }, h('p', { class: 'dim' }, S.clips.length ? 'Pick a clip on the left.' : 'Put a finished clip in your clip folder and it opens here.'))); return; }
+  if (c.broken) { main.replaceChildren(h('div', { class: 'panel solo' }, h('h2', null, c.name), h('p', { class: 'say bad' }, `This folder could not be read: ${c.broken}`))); return; }
   if (!main.querySelector('.detail') || main.dataset.clip !== c.id) {
     main.dataset.clip = c.id;
     main.replaceChildren(
-      h('div', { class: 'scroll' }, h('div', { class: 'detail' }, h('div', { class: 'side', id: 'side' }),
-        h('div', null, h('h2', null, c.name), h('div', { id: 'testBox' }), ...PLATFORMS.map((p) => h('section', { class: 'plat', id: `plat-${p}`, 'aria-label': NAME[p] }))))),
+      h('div', { class: 'detail' }, h('div', { class: 'side panel', id: 'side' }),
+        h('div', { class: 'edit panel' }, h('h2', null, c.name), h('div', { id: 'testBox' }), h('div', { class: 'ptabs', role: 'tablist', 'aria-label': 'Platform', id: 'ptabs' }),
+          h('div', { class: 'scroll' }, PLATFORMS.map((p) => h('section', { class: 'plat', id: `plat-${p}`, role: 'tabpanel', 'aria-label': NAME[p] }))))),
       h('div', { class: 'bar', id: 'bar' }));
     drawSide(c);
   }
@@ -149,26 +158,59 @@ function drawClip() {
   drawTest(c);
   $('kept').hidden = !c.kept; $('kept').textContent = c.kept ? `Posted everywhere, but the folder was not cleared out. ${c.kept}` : '';
   for (const p of PLATFORMS) drawPlatform(c, p);
-  drawBar(c);
+  showPlat(c); drawBar(c);
+}
+function showPlat(c) { for (const p of PLATFORMS) $(`plat-${p}`).hidden = p !== plat; drawTiles(c); drawPost(c); }
+function tileStatus(c, p) {
+  const e = c.history[p]; const prog = (S.progress[c.id] || {})[p]; const d = describe(e, prog); const f = fieldsOf(c, p);
+  if (d) return { cls: d.cls, text: d.text.replace(/^Goes out \S+ /, '').replace('YouTube is processing it', 'Processing').replace(/^Waiting to upload.*/, 'Waiting to upload').replace('Checking if it went out', 'Checking') };
+  if (!S.accounts[p]) return { cls: '', text: 'Not connected' };
+  if ((f.text || '').length > LIMIT[p] || (p === 'youtube' && (f.title || '').length > 100)) return { cls: 'bad', text: 'Too long' };
+  return { cls: '', text: !(f.text || '').trim() ? 'No text yet' : picked(c, p) ? 'Ready' : 'Not picked' };
+}
+function drawTiles(c) {
+  const box = $('ptabs'); if (!box) return;
+  if (!box.firstChild) box.append(...PLATFORMS.map((p, i) => h('div', { class: 'ptab' },
+    h('button', { type: 'button', role: 'tab', id: `tile-${p}`, 'aria-controls': `plat-${p}`, onclick: () => { plat = p; showPlat(clip()); }, onkeydown: (ev) => { const to = { ArrowRight: i + 1, ArrowLeft: i - 1 }[ev.key]; if (to === undefined) return; ev.preventDefault(); plat = PLATFORMS[(to + 4) % 4]; showPlat(clip()); $(`tile-${plat}`).focus(); } }, icon(p), h('b', null, NAME[p]), h('span', { class: 'st num', id: `ts-${p}` })),
+    h('input', { type: 'checkbox', id: `pick-${p}`, 'aria-label': `Post to ${NAME[p]}`, onchange: (ev) => { const now = clip(); (picks[now.id] || (picks[now.id] = {}))[p] = ev.target.checked; drawBar(now); } }))));
+  for (const p of PLATFORMS) {
+    const s = tileStatus(c, p); const b = $(`tile-${p}`); const st = $(`ts-${p}`); const tick = $(`pick-${p}`);
+    b.setAttribute('aria-selected', String(p === plat)); b.tabIndex = p === plat ? 0 : -1; b.title = s.text; st.className = `st num ${s.cls}`; st.textContent = s.text;
+    tick.hidden = !canPick(c, p); tick.checked = picked(c, p);
+  }
+}
+// The picture on the left, dressed as the app it is going to. Roughly right, so you can see where the text sits on your cover.
+const SIGN = { heart: 'M12 20.5C5 15.500 2.500 12 2.500 8.300 2.500 5.500 4.700 3.500 7.200 3.500c2 0 3.700 1.200 4.800 3 1.100-1.800 2.800-3 4.800-3 2.500 0 4.700 2 4.700 4.800 0 3.700-2.500 7.200-9.500 12.200z', talk: 'M12 3.500c-5.300 0-9.500 3.500-9.500 8 0 2.500 1.300 4.700 3.400 6.200L5 21.500l4.300-2.200c.9.200 1.800.3 2.700.3 5.300 0 9.500-3.600 9.500-8.100s-4.200-8-9.500-8z', send: 'M13.500 4.500 22 12l-8.500 7.500v-4.600C8 14.900 4.500 16.500 2 20c.7-6 4.300-10.300 11.500-11z', save: 'M6 3h12v18l-6-4.500L6 21z', up: 'M7 21H3V10h4zM9 10l4.200-7.500c1.700 0 2.600 1.300 2.300 2.800L14.700 9H20c1.300 0 2.200 1.200 1.900 2.500l-1.700 7.300c-.3 1.300-1.300 2.200-2.600 2.200H9z' };
+const SIGNS = { youtube: ['up', 'talk', 'send'], tiktok: ['heart', 'talk', 'save', 'send'], instagram: ['heart', 'talk', 'send'], snapchat: ['heart', 'talk', 'send'] };
+const sign = (k) => { const s = icon('youtube'); s.innerHTML = `<path d="${SIGN[k]}"/>`; return s; };
+function drawPost(c) {
+  const box = $('frame'); if (!box) return; const old = box.querySelector('.post'); if (preview !== 'post') { if (old) old.remove(); return; }
+  const cover = c.cover && plat !== 'snapchat'; const src = cover ? c.cover : c.video ? `${c.video}#t=1` : '';   // Spotlight takes no cover, so it shows the video
+  if (box.dataset.src !== src) { box.dataset.src = src; box.replaceChildren(cover ? h('img', { src, alt: `Cover for ${c.name}` }) : h('video', { src, preload: 'metadata', muted: true, tabIndex: -1 })); }
+  const f = fieldsOf(c, plat); const a = S.accounts[plat]; const name = a ? (a.handle || a.name || '').replace(/^@/, '') : 'you'; const text = plat === 'youtube' ? f.title : (f.text || '').replace(/\s+/g, ' ');
+  const post = h('div', { class: `post ${plat}` }, h('div', null, h('div', { class: 'by' }, h('img', { src: 'me.png', alt: '' }), plat === 'youtube' || plat === 'tiktok' ? `@${name}` : name), h('div', { class: `cap${text ? '' : ' none'}` }, text || (plat === 'youtube' ? 'No title yet' : 'No caption yet'))), h('div', { class: 'acts' }, SIGNS[plat].map(sign)));
+  const was = box.querySelector('.post'); if (was) was.replaceWith(post); else box.append(post);
 }
 // A clip whose folder has been cleared out: just its links, and the comments that still need pinning.
 function drawPosted(c) {
-  const main = $('main'); const key = `posted|${c.id}`; if (main.dataset.clip === key) return; main.dataset.clip = key;
-  main.replaceChildren(h('div', { class: 'scroll' }, h('div', { class: 'setup' }, h('section', null, h('h2', null, c.name),
+  const main = $('main'); if (!c) { main.dataset.clip = 'posted|'; main.replaceChildren(h('div', { class: 'panel solo' }, h('p', { class: 'dim' }, 'A clip moves here once all four platforms have it. Its links and comments stay for you.'))); return; }
+  const key = `posted|${c.id}`; if (main.dataset.clip === key) return; main.dataset.clip = key;
+  main.replaceChildren(h('div', { class: 'panel solo' }, h('h2', null, c.name),
     h('p', { class: 'lead' }, `This clip is on all four platforms, so its folder went to the Recycle Bin on ${shortDay(c.at)}. You can restore it from there.`),
     ...PLATFORMS.map((p) => { const r = c.platforms[p]; return h('div', { class: 'plat' }, h('div', { class: 'head' }, h('span', { class: 'pick off' }, icon(p), NAME[p]), h('span', { class: 'right' }, h('span', { class: 'status num done' }, r.at ? `Posted ${shortDay(r.at)}` : 'Posted'), r.link && h('button', { class: 'small', type: 'button', onclick: web(r.link) }, 'Open'))),
-      r.comment && h('div', { class: 'body' }, h('div', { class: 'comment' }, h('span', null, p === 'instagram' ? 'First comment: ' : 'Comment to pin: ', h('q', null, r.comment)), h('button', { class: 'small', type: 'button', onclick: () => copy(r.comment) }, 'Copy')))); })))));
+      r.comment && h('div', { class: 'body' }, h('div', { class: 'comment' }, h('span', null, p === 'instagram' ? 'First comment: ' : 'Comment to pin: ', h('q', null, r.comment)), h('button', { class: 'small', type: 'button', onclick: () => copy(r.comment) }, 'Copy')))); })));
 }
 function drawSide(c) {
   const side = $('side'); side.dataset.key = `${c.cover}|${c.video}|${c.info.size}`;
-  if (!c.cover) preview = 'video';
-  const media = preview === 'cover' ? h('img', { src: c.cover, alt: `Cover for ${c.name}` }) : h('video', { src: c.video, controls: true, preload: 'metadata' });
-  const seg = h('div', { class: 'seg', role: 'radiogroup', 'aria-label': 'Preview' }, ['cover', 'video'].map((v) => h('label', null, h('input', { type: 'radio', name: 'preview', checked: preview === v, disabled: v === 'cover' && !c.cover, onchange: () => { preview = v; drawSide(c); } }), v === 'cover' ? 'Cover' : 'Video')));
-  side.replaceChildren(h('div', { class: 'frame' }, media), h('div', { class: 'row' }, seg, h('button', { class: 'small', type: 'button', onclick: () => act('openFolder', { clipId: c.id }) }, 'Folder')),
-    h('div', { class: 'facts' }, h('p', { class: 'num' }, `${seconds(c.info.duration)}, ${Math.round(c.info.size / 1048576)} MB`),
+  if (!c.cover && preview === 'cover') preview = 'post';
+  const media = preview === 'post' ? null : preview === 'cover' ? h('img', { src: c.cover, alt: `Cover for ${c.name}` }) : h('video', { src: c.video, controls: true, preload: 'metadata' });
+  const seg = h('div', { class: 'seg', role: 'radiogroup', 'aria-label': 'Preview' }, ['post', 'cover', 'video'].map((v) => h('label', null, h('input', { type: 'radio', name: 'preview', value: v, checked: preview === v, disabled: v === 'cover' && !c.cover, onchange: () => { preview = v; drawSide(c); } }), { post: 'As a post', cover: 'Cover', video: 'Video' }[v])));
+  side.replaceChildren(seg, h('div', { class: 'frame', id: 'frame' }, media),
+    h('div', { class: 'facts' }, h('div', { class: 'top-row' }, h('p', { class: 'num' }, `${seconds(c.info.duration)}, ${Math.round(c.info.size / 1048576)} MB`), h('button', { class: 'small', type: 'button', onclick: () => act('openFolder', { clipId: c.id }) }, 'Open folder')),
       !c.cover && h('p', { class: 'say warn' }, 'No cover in this folder. Each platform would pick its own frame.'),
       c.extraVideos > 0 && h('p', { class: 'say warn' }, 'There is more than one video in this folder. This is the one that would be posted.'),
       ...c.notes.map((n) => h('p', null, n)), h('p', { class: 'say warn', id: 'kept', hidden: true })));
+  drawPost(c);
 }
 function drawTest(c) {
   const t = c.history.test; const box = $('testBox');
@@ -180,19 +222,18 @@ function drawTest(c) {
 
 function drawPlatform(c, p) {
   const el = $(`plat-${p}`); const e = c.history[p]; const prog = (S.progress[c.id] || {})[p]; const acc = S.accounts[p];
-  const key = JSON.stringify([e || null, prog != null, acc, c.fields[p] || null, c.drafts[p] ? 1 : 0, picked(c, p)]);
+  const key = JSON.stringify([e || null, prog != null, acc, c.fields[p] || null, c.drafts[p] ? 1 : 0, 1]);
   if (drawn[p] === key) return;
   if (el.contains(document.activeElement) && document.activeElement.matches('textarea, input[type=text]') && !e && prog == null) return;   // never redraw under someone typing
   drawn[p] = key;
-  const d = describe(e, prog); const f = fieldsOf(c, p); const pickable = canPick(c, p);
-  const box = h('input', { type: 'checkbox', checked: picked(c, p), disabled: !pickable, onchange: (ev) => { (picks[c.id] || (picks[c.id] = {}))[p] = ev.target.checked; drawBar(c); } });
+  const d = describe(e, prog); const f = fieldsOf(c, p);
   const right = h('span', { class: 'right' });
   if (d) right.append(h('span', { class: `status num ${d.cls}`, id: `st-${p}` }, d.text));
   if (e && e.link) right.append(h('button', { class: 'small', type: 'button', onclick: web(e.link) }, 'Open'));
   if (e && e.state === 'scheduled' && e.postId) right.append(h('button', { class: 'small', type: 'button', title: 'TikTok, Instagram and Spotlight go out as one post, so they cancel together', onclick: (ev) => cancel(c, p, ev.target) }, sharing(c, p).length > 1 ? `Cancel all ${sharing(c, p).length}` : 'Cancel'));
   if (e && e.state === 'manual') right.append(h('button', { class: 'small', type: 'button', onclick: () => act('clear', { clipId: c.id, platform: p }) }, e.found ? 'Not this clip' : 'Undo'));
-  if (!e && prog == null) right.append(acc ? h('button', { class: 'link', type: 'button', onclick: () => act('markPosted', { clipId: c.id, platform: p }) }, 'I already posted this') : h('span', { class: 'dim' }, 'Not connected'));
-  const head = h('div', { class: 'head' }, h('label', { class: `pick${pickable ? '' : ' off'}` }, !e && prog == null && box, icon(p), NAME[p]), acc && h('span', { class: 'who' }, acc.handle ? (acc.handle.startsWith('@') ? acc.handle : `@${acc.handle}`) : acc.name), right);
+  if (!e && prog == null) right.append(acc ? h('button', { class: 'link', type: 'button', onclick: () => act('markPosted', { clipId: c.id, platform: p }) }, 'I already posted this') : h('button', { class: 'small', type: 'button', onclick: () => go('setup') }, 'Connect it'));
+  const head = h('div', { class: 'head' }, h('span', { class: 'who' }, acc ? `Posts as ${acc.handle ? (acc.handle.startsWith('@') ? acc.handle : `@${acc.handle}`) : acc.name}` : `${NAME[p]} is not connected`), right);
   const body = h('div', { class: 'body' });
 
   if (prog != null) body.append(h('div', { class: 'track', role: 'progressbar', 'aria-label': `${NAME[p]} upload` }, h('div', { id: `pr-${p}` })));
@@ -223,17 +264,17 @@ function drawEntry(c, p, e, body) {
 function drawFields(c, p, f, body) {
   const counter = (n, max) => h('span', { class: `num${n > max ? ' over' : ''}` }, `${n} of ${max}`);
   const wire = (input, name, max) => { const lab = input.previousSibling; input.addEventListener('input', () => { edit(c, p, { [name]: input.value }); lab.lastChild.replaceWith(counter(input.value.length, max)); reset.hidden = false; if (!(p in (picks[c.id] || {}))) { box(true); } }); input.addEventListener('blur', () => flush(c.id, p)); };
-  const box = (on) => { (picks[c.id] || (picks[c.id] = {}))[p] = on; const b = $(`plat-${p}`).querySelector('.pick input'); if (b && !b.disabled) b.checked = on; drawBar(c); };
+  const box = (on) => { (picks[c.id] || (picks[c.id] = {}))[p] = on; drawBar(c); };
   const reset = h('button', { class: 'link small', type: 'button', hidden: !c.drafts[p], onclick: async () => { if (edits[c.id]) delete edits[c.id][p]; clearTimeout(timers[c.id + p]); delete c.drafts[p]; delete drawn[p]; await act('saveDraft', { clipId: c.id, platform: p, fields: null }); draw(); } }, 'Undo my edits');
   const add = (label, input, name, max) => { const lab = h('span', { class: 'lab' }, h('span', null, label), counter(input.value.length, max)); body.append(h('label', { class: 'f' }, lab, input)); wire(input, name, max); };
   if (p === 'youtube') {
     const title = h('input', { type: 'text', value: f.title || '', spellcheck: true });
-    if (f.titles.length > 1) body.append(h('fieldset', { class: 'titles' }, h('legend', { class: 'lab dim' }, 'Pick a title'), f.titles.map((t) => h('label', null, h('input', { type: 'radio', name: 'title', checked: t === f.title, onchange: () => { title.value = t; title.dispatchEvent(new Event('input')); flush(c.id, p); } }), t))));
+    if (f.titles.length > 1) body.append(h('fieldset', { class: 'titles' }, h('legend', { class: 'dim' }, 'Pick a title'), f.titles.map((t) => h('label', null, h('input', { type: 'radio', name: 'title', checked: t === f.title, onchange: () => { title.value = t; title.dispatchEvent(new Event('input')); flush(c.id, p); } }), t))));
     add('Title', title, 'title', 100);
     title.addEventListener('input', () => body.querySelectorAll('.titles input').forEach((r, i) => { r.checked = f.titles[i] === title.value; }));
   }
-  add(p === 'youtube' ? 'Description' : 'Caption', h('textarea', { rows: p === 'snapchat' ? 2 : p === 'tiktok' ? 3 : 5, value: f.text || '' }), 'text', LIMIT[p]);
-  if (p === 'youtube') add('Tags, separated by commas', h('textarea', { rows: 3, value: f.tags || '', spellcheck: false }), 'tags', 500);
+  add(p === 'youtube' ? 'Description' : 'Caption', h('textarea', { rows: { youtube: 5, tiktok: 5, instagram: 7, snapchat: 3 }[p], value: f.text || '' }), 'text', LIMIT[p]);
+  if (p === 'youtube') add('Tags, separated by commas', h('textarea', { rows: 2, value: f.tags || '', spellcheck: false }), 'tags', 500);
   const opts = { youtube: [['public', 'Everyone'], ['unlisted', 'Only people with the link'], ['private', 'Only me']], tiktok: [['PUBLIC_TO_EVERYONE', 'Everyone'], ['MUTUAL_FOLLOW_FRIENDS', 'Friends'], ['SELF_ONLY', 'Only me']] }[p];
   const row = h('div', { class: 'row' });
   if (opts) row.append(h('label', { class: 'row dim' }, 'Who can see it', h('select', { onchange: (ev) => { visibility[p] = ev.target.value; } }, opts.map(([v, t]) => h('option', { value: v, selected: visibility[p] === v }, t)))));
@@ -255,7 +296,7 @@ function bestHint(c) {
   return [yt && `YouTube ${day(S.best.youtube)}`, rest.length && `${yt ? names : rest.map((p) => NAME[p]).join(', ')} ${day(S.best.others)}`].filter(Boolean).join(' · ');
 }
 function drawBar(c) {
-  const bar = $('bar'); if (!bar) return;
+  const bar = $('bar'); if (!bar) return; drawTiles(c);
   const n = PLATFORMS.filter((p) => picked(c, p)).length;
   if (!bar.firstChild) {
     bar.append(h('div', { class: 'seg', role: 'radiogroup', 'aria-label': 'When to post' }, [['best', 'Best time'], ['now', 'Post now'], ['schedule', 'Pick a time'], ['test', 'Test run']].map(([v, t]) => h('label', null, h('input', { type: 'radio', name: 'when', value: v, checked: when === v, onchange: () => { when = v; drawBar(clip()); } }), t))),
@@ -271,7 +312,7 @@ function drawBar(c) {
 
 // ---- the last look before anything is sent ---------------------------------------
 async function review(btn) {
-  if (!PLATFORMS.some((p) => S.accounts[p])) { view = 'setup'; draw(); return; }
+  if (!PLATFORMS.some((p) => S.accounts[p])) { go('setup'); return; }
   const c = clip();
   btn.disabled = true; await flushAll();
   const platforms = PLATFORMS.filter((p) => picked(c, p));
@@ -285,7 +326,7 @@ async function review(btn) {
   const who = { public: null, unlisted: 'Unlisted', private: 'Only me', PUBLIC_TO_EVERYONE: null, MUTUAL_FOLLOW_FRIENDS: 'Friends only', SELF_ONLY: 'Only me' };
   const dlg = $('dialog'); const close = () => dlg.close();
   const back = h('button', { type: 'button', onclick: close }, 'Go back');
-  const go = good && h('button', { type: 'button', class: 'primary', id: 'confirmGo', onclick: async (ev) => { if (await act('confirm', { id: r.id }, ev.target)) { close(); $('main').querySelector('.scroll').scrollTop = 0; } else close(); } }, r.mode === 'now' ? `Post to ${count}` : r.mode === 'schedule' ? `Schedule on ${count}` : 'Run the test');
+  const go = good && h('button', { type: 'button', class: 'primary', id: 'confirmGo', onclick: async (ev) => { if (await act('confirm', { id: r.id }, ev.target)) { close(); const box = $('main').querySelector('.scroll'); if (box) box.scrollTop = 0; } else close(); } }, r.mode === 'now' ? `Post to ${count}` : r.mode === 'schedule' ? `Schedule on ${count}` : 'Run the test');
   dlg.replaceChildren(h('div', { class: 'dhead' }, h('h2', { id: 'dialogTitle' }, title), h('p', null, sub)),
     h('div', { class: 'dbody', tabIndex: 0 }, good && r.left.map((x) => h('p', { class: 'say note' }, x)), good ? r.items.map((i) => { const vis = r.mode !== 'test' && (i.platform === 'youtube' ? who[r.youtubePrivacy] : i.platform === 'tiktok' && r.tiktok ? who[r.tiktok.privacy] : null); return h('div', { class: 'ditem' }, h('div', null, h('div', { class: 'p' }, icon(i.platform), i.name), h('div', { class: 'dim' }, i.account), i.at && h('div', { class: 'when' }, day(i.at)), vis && h('div', { class: 'status wait' }, vis)), h('div', null, i.title && h('div', { class: 't' }, i.title), h('div', { class: 'x' }, i.text), i.tags && h('div', { class: 'g' }, `Tags: ${i.tags}`), i.tips.map((t) => h('div', { class: 'tip' }, t)), checked(i))); }) : h('ul', { class: 'issues' }, r.issues.map((x) => h('li', null, x)))),
     h('div', { class: 'dfoot' }, back, go));
@@ -346,14 +387,21 @@ function drawSetup() {
   const key = JSON.stringify([k, S.accounts, S.lost, S.folder, S.keepPosted]);
   if (main.dataset.setup === key && main.querySelector('.setup')) return;
   const typing = main.querySelector('#bundleKey'); if (typing && typing.value && document.activeElement === typing && !k.bundleKey) return;
-  const top = main.querySelector('.scroll') ? main.querySelector('.scroll').scrollTop : 0;
+  const top = main.querySelector('.setup') ? main.querySelector('.setup').scrollTop : 0;
   main.dataset.setup = key; delete main.dataset.clip; for (const x of Object.keys(drawn)) delete drawn[x];
   const step = (ok, ...kids) => h('li', { class: ok ? 'ok' : '' }, h('div', null, ...kids));
   const keyInput = h('input', { type: 'password', id: 'bundleKey', placeholder: 'Paste your API key', autocomplete: 'off', 'aria-label': 'bundle.social API key' });
   const all3 = ['tiktok', 'instagram', 'snapchat'];
   const yt = k.youtube; const ytOn = !!S.accounts.youtube;
-  main.replaceChildren(h('div', { class: 'scroll' }, h('div', { class: 'setup' },
-    h('section', null, h('h2', null, 'TikTok, Instagram and Spotlight'), h('p', { class: 'lead' }, 'These go through bundle.social, a separate company that posts for you through each platform\'s official sign-in. The free plan covers 20 clips a month, and one clip sent to all three counts once.'),
+  main.replaceChildren(h('div', { class: 'setup' }, h('section', { class: 'panel' }, h('h2', null, 'YouTube'), h('p', { class: 'lead' }, 'This one goes straight to YouTube and is free. Google makes you register the app first, which you only do once.'),
+      h('ol', { class: 'steps' },
+        step(ytOn, h('p', null, 'In your browser, sign in to Google with the account that owns the channel. Then make a Personal client: choose Create a new project and the type Desktop app, and download its JSON file.'), h('p', { class: 'dim' }, 'Google only offers that file once, and only the account that made the client can use it.'), h('div', { class: 'do' }, h('button', { type: 'button', onclick: web('https://console.cloud.google.com/auth/overview/personal') }, 'Open the Personal page'))),
+        step(ytOn, h('p', null, 'Turn on YouTube Data API v3 in that new project. Google names it personal-mode-app.'), h('div', { class: 'do' }, h('button', { type: 'button', onclick: web('https://console.cloud.google.com/apis/library/youtube.googleapis.com') }, 'Open the API page'))),
+        step(k.googleClient, h('p', null, 'Choose the JSON file you downloaded.'), h('div', { class: 'do' }, h('button', { type: 'button', class: k.googleClient ? '' : 'primary', onclick: (ev) => act('pickGoogleFile', null, ev.target) }, k.googleClient ? 'Choose a different file' : 'Choose the file')), k.googleClient && h('p', { class: 'dim' }, 'Saved and encrypted on this PC. You can delete the downloaded file.')),
+        step(ytOn, h('p', null, ytOn ? `Signed in as ${yt.name}${yt.handle ? ` (${yt.handle})` : ''}.` : yt && yt.needsSignIn ? 'Your YouTube sign-in has expired. Sign in again.' : 'Sign in and pick the channel these clips go on.'),
+          !ytOn && h('p', { class: 'dim' }, 'Use the same Google account that made the client, and tick every permission box.'),
+          h('div', { class: 'do' }, k.signingIn ? h('button', { type: 'button', onclick: () => act('cancelSignIn') }, 'Waiting for your browser. Cancel') : h('button', { type: 'button', class: ytOn || !k.googleClient ? '' : 'primary', disabled: !k.googleClient, onclick: async () => { if (await act('signInYouTube')) toast('YouTube is connected'); } }, ytOn ? 'Switch channel' : 'Sign in to YouTube'), ytOn && h('button', { type: 'button', onclick: () => act('signOutYouTube') }, 'Sign out'))))), h('div', { class: 'two' },
+    h('section', { class: 'panel' }, h('h2', null, 'TikTok, Instagram and Spotlight'), h('p', { class: 'lead' }, 'These go through bundle.social, a separate company that posts for you through each platform\'s official sign-in. The free plan covers 20 clips a month, and one clip sent to all three counts once.'),
       h('ol', { class: 'steps' },
         step(k.bundleKey, h('p', null, 'Make a free account on bundle.social, then create an API key in its dashboard and paste it here.'),
           k.bundleKey ? h('div', { class: 'do' }, h('span', { class: 'dim' }, 'Key saved and encrypted on this PC.'), h('button', { class: 'small', type: 'button', onclick: () => act('removeBundleKey') }, 'Remove key'))
@@ -364,22 +412,14 @@ function drawSetup() {
           h('p', { class: 'dim' }, 'Instagram has to be a professional account, which is a free switch in the Instagram app. Snapchat needs a Public Profile.'),
           h('div', { class: 'accts' }, all3.map((p) => { const a = S.accounts[p]; return h('div', null, icon(p), NAME[p], h('span', { class: `st${a && !S.lost[p] ? ' on' : ''}` }, !a ? 'Not connected' : S.lost[p] ? 'Sign in again' : (a.handle || a.name))); })),
           h('div', { class: 'do' }, h('button', { type: 'button', disabled: !k.teamId, onclick: (ev) => act('connectAccounts', null, ev.target) }, 'Connect accounts'), h('button', { type: 'button', disabled: !k.bundleKey, onclick: async (ev) => { if (await act('refreshBundle', null, ev.target)) toast('Checked'); } }, 'Check again'))))),
-    h('section', null, h('h2', null, 'YouTube'), h('p', { class: 'lead' }, 'This one goes straight to YouTube and is free. Google makes you register the app first, which you only do once.'),
-      h('ol', { class: 'steps' },
-        step(ytOn, h('p', null, 'In your browser, sign in to Google with the account that owns the channel. Then make a Personal client: choose Create a new project and the type Desktop app, and download its JSON file.'), h('p', { class: 'dim' }, 'Google only offers that file once, and only the account that made the client can use it.'), h('div', { class: 'do' }, h('button', { type: 'button', onclick: web('https://console.cloud.google.com/auth/overview/personal') }, 'Open the Personal page'))),
-        step(ytOn, h('p', null, 'Turn on YouTube Data API v3 in that new project. Google names it personal-mode-app.'), h('div', { class: 'do' }, h('button', { type: 'button', onclick: web('https://console.cloud.google.com/apis/library/youtube.googleapis.com') }, 'Open the API page'))),
-        step(k.googleClient, h('p', null, 'Choose the JSON file you downloaded.'), h('div', { class: 'do' }, h('button', { type: 'button', class: k.googleClient ? '' : 'primary', onclick: (ev) => act('pickGoogleFile', null, ev.target) }, k.googleClient ? 'Choose a different file' : 'Choose the file')), k.googleClient && h('p', { class: 'dim' }, 'Saved and encrypted on this PC. You can delete the downloaded file.')),
-        step(ytOn, h('p', null, ytOn ? `Signed in as ${yt.name}${yt.handle ? ` (${yt.handle})` : ''}.` : yt && yt.needsSignIn ? 'Your YouTube sign-in has expired. Sign in again.' : 'Sign in and pick the channel these clips go on.'),
-          !ytOn && h('p', { class: 'dim' }, 'Use the same Google account that made the client, and tick every permission box.'),
-          h('div', { class: 'do' }, k.signingIn ? h('button', { type: 'button', onclick: () => act('cancelSignIn') }, 'Waiting for your browser. Cancel') : h('button', { type: 'button', class: ytOn || !k.googleClient ? '' : 'primary', disabled: !k.googleClient, onclick: async () => { if (await act('signInYouTube')) toast('YouTube is connected'); } }, ytOn ? 'Switch channel' : 'Sign in to YouTube'), ytOn && h('button', { type: 'button', onclick: () => act('signOutYouTube') }, 'Sign out'))))),
-    h('section', null, h('h2', null, 'Clip folder'), h('p', { class: 'lead' }, S.folder), h('label', { class: 'keep' }, h('input', { type: 'checkbox', checked: !S.keepPosted, onchange: (ev) => act('keepPosted', { on: !ev.target.checked }) }), h('span', null, 'Move a clip to the Recycle Bin once all four platforms have it')), h('p', { class: 'lead' }, 'Its links and comments stay in Clip Poster under Posted. A folder with anything extra in it is left alone, and nothing else is ever changed.')))));
-  main.querySelector('.scroll').scrollTop = top;
+    h('section', { class: 'panel' }, h('h2', null, 'Clip folder'), h('p', { class: 'lead' }, S.folder), h('label', { class: 'keep' }, h('input', { type: 'checkbox', checked: !S.keepPosted, onchange: (ev) => act('keepPosted', { on: !ev.target.checked }) }), h('span', null, 'Move a clip to the Recycle Bin once all four platforms have it')), h('p', { class: 'lead' }, 'Its links and comments stay in Clip Poster under Posted. A folder with anything extra in it is left alone, and nothing else is ever changed.')))));
+  main.querySelector('.setup').scrollTop = top;
 }
 
 // ---- keeping it all up to date ---------------------------------------------------------
 function paintProgress() {
   const p = S.progress[current] || {};
-  for (const k of PLATFORMS) { if (p[k] == null) continue; const b = $(`pr-${k}`); if (b) b.style.transform = `scaleX(${p[k]})`; const s = $(`st-${k}`); if (s) s.textContent = `Uploading ${Math.floor(p[k] * 100)}%`; }
+  for (const k of PLATFORMS) { if (p[k] == null) continue; const b = $(`pr-${k}`); if (b) b.style.transform = `scaleX(${p[k]})`; for (const id of ['st', 'ts']) { const s = $(`${id}-${k}`); if (s) s.textContent = `Uploading ${Math.floor(p[k] * 100)}%`; } }
 }
 function draw() { drawTop(); drawList(); if (view === 'setup') drawSetup(); else { delete $('main').dataset.setup; if (view === 'posted') drawPosted(gone()); else drawClip(); } }
 let loading = false; let again = false;
@@ -389,17 +429,19 @@ async function refresh() {
   const r = await window.poster.do('state');
   loading = false;
   if (r.ok) {
-    S = r.value;
+    const first = !S; S = r.value;
     if (!view) { view = PLATFORMS.some((p) => S.accounts[p]) ? 'clip' : 'setup'; current = S.clips[0] && S.clips[0].id; }
     if (view === 'clip' && current && !clip() && gone()) view = 'posted';   // it was cleared out while open
-    if (view === 'posted' ? !gone() : current && !clip()) { if (view === 'posted') view = 'clip'; current = S.clips[0] && S.clips[0].id; }
+    if (view === 'posted' ? !gone() : !clip()) { const all = view === 'posted' ? S.posted : S.clips; current = all[0] && all[0].id; }
+    if (first && view === 'clip') plat = firstPlat();
     draw();
   }
   if (again) { again = false; refresh(); }
 }
 $('dialog').addEventListener('close', () => { if (!$('dialog').open) $('dialog').replaceChildren(); });   // an old review never lingers, and one opened in the meantime is not emptied
 $('scheduleBtn').addEventListener('click', () => scheduleAll());
-$('connectionsBtn').addEventListener('click', () => { flushAll(); view = view === 'setup' ? 'clip' : 'setup'; $('main').replaceChildren(); draw(); });
+TABS.forEach((v, i) => { const b = $(`tab-${v}`); b.title = `Ctrl+${i + 1}`; b.addEventListener('click', () => go(v)); b.addEventListener('keydown', (e) => { const to = { ArrowRight: i + 1, ArrowLeft: i - 1 }[e.key]; if (to === undefined) return; e.preventDefault(); const n = TABS[(to + 3) % 3]; go(n); $(`tab-${n}`).focus(); }); });
+window.addEventListener('keydown', (e) => { if (e.ctrlKey && !e.altKey && !e.shiftKey && ['1', '2', '3'].includes(e.key) && !$('dialog').open) { e.preventDefault(); go(TABS[e.key - 1]); } });
 window.addEventListener('beforeunload', () => { flushAll(); });
 window.poster.onChanged(refresh);
 // A folder cannot be moved while its video is loaded here, so let go of it first.

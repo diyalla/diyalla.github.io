@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Christmas Overlay</title>
+<!-- The Christmas overlay from Stream Hub, unchanged apart from two things: the page around it sends the data, and the pictures are smaller files. -->
+<style>
+  @font-face { font-family: Anton; src: url(fonts/Anton-Regular.ttf); }
+  @font-face { font-family: Bangers; src: url(fonts/Bangers-Regular.ttf); }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: transparent; }
+  body { font-family: Anton, "Segoe UI", sans-serif; color: #fff8ec; --a: #e3192d; --b: #17a34a; --c: #ffd166; }
+  #page { position: absolute; left: 0; top: 0; transform-origin: 0 0; overflow: hidden; }
+  #page.vertical { width: 1080px; height: 1920px; } #page.wide { width: 1920px; height: 1080px; }
+  #page > * { position: absolute; }
+  #page > canvas { left: 0; top: 0; pointer-events: none; }
+  img { display: block; }
+  .moves { transition: left .9s cubic-bezier(.3, 1.25, .4, 1), top .9s cubic-bezier(.3, 1.25, .4, 1), width .9s, height .9s, opacity .5s; }
+  .gone { opacity: 0 !important; }
+
+  /* ---- the clock sign ---- */
+  #sign img.board { width: 100%; }
+  #sign .face { position: absolute; left: 7.5%; right: 7.5%; top: 21%; bottom: 10%; display: flex; align-items: center; justify-content: space-between; container-type: size; }
+  #clock { font-size: 62cqh; line-height: 1; letter-spacing: .01em; font-variant-numeric: tabular-nums; color: #fff4dc; text-shadow: 0 .045em 0 #2a1208, 0 .08em .14em rgba(0, 0, 0, .75); white-space: nowrap; }
+  #clock b { display: inline-block; width: .5em; text-align: center; font-weight: 400; } #clock i { font-style: normal; display: inline-block; width: .24em; text-align: center; opacity: .8; }
+  #clock.words { font-size: 48cqh; }
+  #count { display: flex; align-items: center; gap: .6cqw; font-size: 33cqh; line-height: .95; color: #ffd98a; text-shadow: 0 .06em 0 #2a1208; text-align: center; }
+  #mini { position: static; width: 60cqh; height: 73cqh; margin: -12cqh -7cqh -4cqh -4cqh; }
+
+  /* ---- ornaments ---- */
+  .hook { position: absolute; transform-origin: 50% 0; animation: sway 4.6s ease-in-out infinite; will-change: transform; }
+  @keyframes sway { 0%, 100% { transform: rotate(-4.5deg); } 50% { transform: rotate(4.5deg); } }
+  .hook > div { transform-origin: 50% 0; filter: drop-shadow(0 6px 7px rgba(0, 0, 0, .45)); }
+  .hook.in > div { animation: hangin 1.3s cubic-bezier(.2, .9, .3, 1) both; }
+  @keyframes hangin { 0% { transform: translateY(-60px) rotate(38deg) scale(.2); opacity: 0; } 30% { opacity: 1; transform: rotate(-26deg) scale(1.08); } 52% { transform: rotate(16deg) scale(1); } 72% { transform: rotate(-8deg); } 88% { transform: rotate(3deg); } 100% { transform: none; } }
+  .hook.out > div { animation: fall .8s cubic-bezier(.5, 0, .9, .5) both; }
+  @keyframes fall { 0% { transform: none; } 18% { transform: translateY(-14px) rotate(-12deg); } 100% { transform: translateY(520px) rotate(210deg); opacity: 0; } }
+
+  /* ---- the tree ---- */
+  #tree .fir { width: 100%; }
+  #tree { transform-origin: 50% 100%; }
+  #tree.bump { animation: bump .7s cubic-bezier(.3, 1.6, .5, 1); }
+  @keyframes bump { 0% { transform: scale(1); } 35% { transform: scale(1.1, .93) rotate(1.5deg); } 65% { transform: scale(.97, 1.04) rotate(-1deg); } 100% { transform: scale(1); } }
+  .orn { position: absolute; transform: translate(-50%, -12%); transform-origin: 50% 0; }
+  .orn.new { animation: pop 1s cubic-bezier(.3, 1.7, .4, 1) both; }
+  @keyframes pop { 0% { transform: translate(-50%, -12%) scale(0); } 60% { transform: translate(-50%, -12%) scale(1.7); } 100% { transform: translate(-50%, -12%) scale(1); } }
+  .orn .ball { width: 100%; display: block; }
+  .orn .pic { position: absolute; left: 14%; right: 14%; top: 30.5%; aspect-ratio: 1; border-radius: 50%; background: center / cover; }
+  .orn .ini { position: absolute; left: 0; right: 0; top: 34%; text-align: center; color: #fff; text-shadow: 0 1px 3px #000a; }
+  .orn .who { position: absolute; left: 50%; top: 100%; transform: translate(-50%, 0) scale(0); opacity: 0; transition: .35s cubic-bezier(.3, 1.5, .5, 1); }
+  .orn.show { z-index: 9; } .orn.show .who { transform: translate(-50%, 2px) scale(1); opacity: 1; }
+  .ribbon { background: linear-gradient(#d21528, #980716); color: #fff; white-space: nowrap; padding: .16em .7em .2em; border-radius: .22em; font-size: 22px; box-shadow: 0 4px 10px #0007, inset 0 1px 0 #ff7a86; text-shadow: 0 1px 2px #0008; }
+  .ribbon .tk { font-size: .72em; opacity: .85; margin-left: .45em; }
+
+  /* ---- a new name on the tree ---- */
+  #hello { transition: opacity .3s; }
+  #hello .card { position: relative; display: flex; align-items: center; gap: 14px; animation: helloin .7s cubic-bezier(.25, 1.5, .4, 1) both; }
+  #hello.bye .card { animation: helloout .6s cubic-bezier(.6, 0, .9, .4) both; }
+  @keyframes helloin { from { transform: translateY(70px) scale(.3) rotate(-14deg); opacity: 0; } }
+  @keyframes helloout { to { transform: translateY(-60px) scale(.15) rotate(20deg); opacity: 0; } }
+  #hello .card { background: linear-gradient(#d21528, #980716); border-radius: 16px; padding: 4px 26px 8px 12px; box-shadow: 0 10px 26px #0009, inset 0 2px 0 #ff7a86; }
+  #hello .orn { margin: -26px 0 -12px; }
+  #hello .t { text-shadow: 0 3px 0 #0006, 0 4px 14px #000c; line-height: 1.04; } #hello .n { font-size: 44px; max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #hello .w { font-size: 25px; color: #ffe09a; }
+
+  /* ---- the big moment ---- */
+  #stage { inset: 0; pointer-events: none; }
+  #stage > * { position: absolute; will-change: transform, opacity; }
+  #glow { width: 1500px; height: 1500px; margin: -750px; opacity: 0; }
+  #rays { width: 1700px; height: 1700px; margin: -850px; opacity: 0; }
+  #box { width: 460px; height: 560px; transform-origin: 50% 94%; opacity: 0; filter: drop-shadow(0 26px 26px #0009); }
+  #reveal { display: flex; flex-direction: column; align-items: center; opacity: 0; transform-origin: 50% 60%; }
+  #reveal .logo { max-width: 780px; max-height: 330px; filter: drop-shadow(0 6px 0 #0006) drop-shadow(0 12px 26px #000b); }
+  #reveal .title { font: 400 150px/1 Bangers; letter-spacing: .02em; color: #fff; text-shadow: 0 6px 0 #0007, 0 12px 26px #000b; text-align: center; }
+  #reveal .line { margin-top: 26px; font-size: 54px; letter-spacing: .035em; padding: .1em .55em .16em; text-align: center; background: linear-gradient(#d21528, #980716); border-radius: 8px; box-shadow: 0 10px 26px #0009, inset 0 2px 0 #ff7a86; text-shadow: 0 3px 0 #0005; }
+  #reveal .tag { width: 640px; padding: 34px 44px 38px; background: #fff6e2; color: #7a0f19; border-radius: 20px; text-align: center; box-shadow: 0 18px 44px #000a, inset 0 0 0 5px #fff, inset 0 0 0 9px #d21528; }
+  #reveal .tag small { display: block; font-size: 40px; color: #146b36; letter-spacing: .06em; line-height: 1.1; } #reveal .tag b { display: block; font-weight: 400; font-size: 64px; line-height: 1.08; margin-top: 10px; text-wrap: balance; }
+  .vertical #reveal .logo { max-width: 860px; } .vertical #reveal .line { font-size: 58px; max-width: 980px; }
+</style>
+</head>
+<body>
+<div id="page">
+  <canvas id="back"></canvas>
+  <img id="top" class="moves gone" src="xmas/seam.webp" alt="">
+  <img id="frame" class="moves gone" src="xmas/frame.webp" alt="">
+  <div id="tree" class="moves gone"><img class="fir" src="xmas/tree.webp" alt=""><div id="orns"></div></div>
+  <img id="seam" class="moves gone" src="xmas/seam.webp" alt="">
+  <canvas id="lights"></canvas>
+  <div id="hooks"></div>
+  <div id="sign" class="moves gone"><img class="board" src="xmas/sign.webp" alt=""><div class="face"><div id="clock"></div><div id="count"><canvas id="mini" width="138" height="168"></canvas><span></span></div></div></div>
+  <div id="hello"></div>
+  <div id="stage"><canvas id="rays" width="850" height="850"></canvas><canvas id="glow" width="300" height="300"></canvas><canvas id="box" width="460" height="560"></canvas><div id="reveal"></div></div>
+  <canvas id="fore"></canvas>
+</div>
+<script src="xmas-overlay.js"></script>
+</body>
+</html>

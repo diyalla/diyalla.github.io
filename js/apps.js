@@ -13,7 +13,7 @@
   // ---- Clip Poster: the page can break the internet it sees ----
   const post = document.getElementById('app-poster'), tell = (m) => post.querySelector('iframe').contentWindow.postMessage(m, '*'), say = document.getElementById('netsay'), net = document.getElementById('net'), refuse = document.getElementById('refuse');
   net.onchange = () => { if (net.checked) Site.visit.cuts++; document.getElementById('clip-poster').classList.toggle('offline', net.checked); tell({ online: !net.checked }); say.textContent = net.checked ? 'The internet is off. Uploads stop where they are and keep trying. Leave it off for long and the app gives up and says so.' : 'The internet is back. Uploads carry on by themselves.'; };
-  refuse.onchange = () => { tell({ refuse: refuse.checked }); say.textContent = refuse.checked ? 'TikTok will say no to the next post. The other three still go out.' : 'TikTok is accepting posts again. Press Try again on the one it refused.'; };
+  refuse.onchange = () => { tell({ refuse: refuse.checked }); say.textContent = refuse.checked ? 'TikTok will say no to the next post. The other three still go out.' : 'TikTok is accepting posts again. Open the TikTok tab in the app and press Try again.'; };
   addEventListener('message', (e) => { if (e.source === post.querySelector('iframe').contentWindow && e.data && e.data.ready) tell({ online: !net.checked, refuse: refuse.checked }); });
 
   // ---- Battle Planner: the page scrolls the real app from step to step ----

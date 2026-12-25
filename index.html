@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap">
 <link rel="stylesheet" href="css/site.css">
-<script src="js/core.js" defer></script><script src="js/cam.js" defer></script><script src="js/wall.js" defer></script><script src="js/hub.js" defer></script><script src="js/apps.js" defer></script><script src="js/school.js" defer></script>
+<script src="js/core.js" defer></script><script src="js/cam.js" defer></script><script src="js/wall.js" defer></script><script src="js/hub.js" defer></script><script src="js/xmas.js" defer></script><script src="js/apps.js" defer></script><script src="js/school.js" defer></script>
 <script src="js/end.js" defer></script>
 </head>
 <body>
@@ -73,6 +73,17 @@
   </div></div>
 </div></section>
 
+<section id="christmas-stream" aria-labelledby="xmas-h">
+  <div class="top2"><h2 id="xmas-h">It dresses up for whatever I'm playing</h2><p>I built this for a 24-hour Christmas stream. When I open a game, Stream Hub notices and redecorates by itself. Here, you open the game.</p></div>
+  <div class="set" id="xmas-set">
+    <div class="shot"><div class="cam"><img src="img/room.webp" width="1280" height="704" alt="" loading="lazy"></div></div>
+    <div class="shot"><div class="cut"><img src="img/me.webp" width="1280" height="704" alt="Me on stream" loading="lazy"></div></div>
+    <iframe data-src="apps/xmas/index.html" title="Christmas overlay with a countdown, a tree of viewers and ornaments" tabindex="-1"></iframe>
+  </div>
+  <div class="under"><div class="acts" id="games" role="group" aria-label="Open a game"></div><div class="pair"><button class="btn quiet" type="button" id="hang">Put my name on the tree</button><button class="btn quiet" type="button" id="present">Open a present</button></div><p class="note" id="xmas-say" role="status"></p></div>
+  <div class="window"><div><h3>One window runs it all</h3><p>Songs, credits, clips and Christmas each have a tab, with the real overlay beside its settings. A test stays in the window unless I put it on stream.</p><p class="note">Songs and viewers here are made up. Game names and logos belong to their owners.</p></div><img src="img/hub-window.webp" width="1612" height="1170" alt="Stream Hub's window with a live preview of the stream, the song playing now and the queue" loading="lazy"></div>
+</section>
+
 <section id="clip-poster">
   <div class="side">
     <h2>Clip Poster</h2>
@@ -86,8 +97,9 @@
     <div class="view"><iframe data-src="apps/clip-poster/index.html" title="Clip Poster, running with pretend servers"></iframe><button class="go phone" type="button"><span class="btn">Open Clip Poster</span></button></div>
   </div>
   <dl class="facts">
-    <dt>Tested by breaking it</dt><dd>27 automated tests drop the connection at every step and close the app halfway through an upload. Each video still goes up exactly once.</dd>
+    <dt>Tested by breaking it</dt><dd>28 automated tests drop the connection at every step and close the app halfway through an upload. Each video still goes up exactly once.</dd>
     <dt>When one fails</dt><dd>The other three stay live, and only the failed one is tried again.</dd>
+    <dt>See it first</dt><dd>Each clip has a preview of how it will look as a post on all four apps.</dd>
     <dt>In this demo</dt><dd>The app's own screen, posting code and my real clips, talking to pretend servers. Nothing gets posted.</dd>
     <dt>Built with</dt><dd>Electron, Node.js, the YouTube Data API, OAuth 2.0 and REST APIs</dd>
   </dl>
