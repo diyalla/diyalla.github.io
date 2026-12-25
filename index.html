@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Deinma Iyalla portfolio</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Software developer for desktop, web and mobile. Play with live demos of Stream Hub, Clip Poster and Battle Planner.">
+<meta name="claude:search" content="Portfolio of Deinma Iyalla, software developer in Scarborough, Ontario. Interactive demos of three projects: Stream Hub (live stream song requests, viewer clips and real-time 3D end credits in Three.js), Clip Poster (posts one video to four platforms; the real app runs in the page against pretend servers) and Battle Planner (the full React app that writes fight plans for a game). Also other projects, education and contact links.">
+<meta name="theme-color" content="#0b0c0d">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 28'%3E%3Cpath fill='%23f3f2ee' d='M0 0h20v28H0z'/%3E%3Cpath fill-rule='evenodd' d='M3 3h8c5 0 6 3 6 7v8c0 4-1 7-6 7H3zm5 4v14h2c2 0 2-1 2-3v-8c0-2 0-3-2-3z'/%3E%3C/svg%3E">
+<link rel="preload" href="engine/montserrat.woff" as="font" type="font/woff" crossorigin>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap">
+<link rel="stylesheet" href="css/site.css">
+<script src="js/core.js" defer></script><script src="js/cam.js" defer></script><script src="js/wall.js" defer></script><script src="js/hub.js" defer></script><script src="js/apps.js" defer></script><script src="js/end.js" defer></script>
+</head>
+<body>
+
+<header class="hero">
+  <div class="stick">
+    <canvas id="wall" aria-hidden="true"></canvas>
+    <div class="plain" aria-hidden="true"><span>DEINMA</span><span>IYALLA</span></div>
+    <nav aria-label="Sections"><a href="#stream-hub">Stream Hub</a><a href="#clip-poster">Clip Poster</a><a href="#battle-planner">Battle Planner</a><a class="opt" href="#more">School and side work</a><a class="opt last" href="#contact">Contact</a></nav>
+    <div class="words">
+      <h1>I'm Deinma Iyalla, a software developer.</h1>
+      <div class="guide"><p id="hint" role="status">Each letter is a screen. Point at one to see an app I've worked on.</p><div id="peek" hidden><a class="btn" id="go" href="#stream-hub">Go to Stream Hub</a><button class="btn quiet" id="shut" type="button">Back to name</button></div></div>
+    </div>
+    <p class="told" aria-hidden="true">This is Stream Hub, my live stream app, starting its end credits.</p>
+  </div>
+</header>
+
+<main>
+<section id="stream-hub">
+  <div class="say"><h2>Stream Hub</h2> <p>runs my live streams. Viewers queue songs from chat, save clips, and get thanked by name in a 3D show at the end. Right now, you're the viewer.</p></div>
+  <div class="play">
+    <div class="stagecol">
+      <div class="set" id="set">
+        <div class="shot"><div class="cam"><img src="img/room.webp" width="1280" height="704" alt=""></div></div>
+        <div class="dim"></div>
+        <canvas id="credits" role="img" aria-label="3D end credits naming the top viewers"></canvas>
+        <div class="shot"><div class="cut"><img src="img/me.webp" width="1280" height="704" alt=""></div></div>
+        <iframe id="overlay" src="apps/stream/overlay.html?queue=3" title="Song request card" tabindex="-1"></iframe>
+      </div>
+      <div class="acts" id="acts" role="group" aria-label="Jump to a part of the credits"><span class="note">When the credits roll, you can jump to any part from here.</span></div>
+      <p class="note" id="hubsay" role="status"></p>
+    </div>
+    <div class="chat">
+      <ol id="chatlog" aria-label="Live chat"></ol>
+      <div class="rank"><h4>Top likers</h4><h4>Top yappers</h4><div id="toplikes"></div><div id="topchats"></div></div>
+      <div class="field"><label>Your name<input id="who" maxlength="18" autocomplete="off" placeholder="So the credits can thank you"></label></div>
+      <form class="field" id="chatform"><input id="msg" maxlength="120" autocomplete="off" aria-label="Chat message" placeholder="Say hi, or !play a song"><button class="btn quiet" style="width:auto">Send</button></form>
+      <div class="chips"><button type="button" data-say="!play Static Bloom">!play Static Bloom</button><button type="button" data-say="!clip">!clip</button><button type="button" data-say="!revoke">!revoke</button></div>
+      <button class="btn" type="button" id="like">Like <span id="likes" style="font-variant-numeric:tabular-nums">0</span></button>
+      <button class="btn" type="button" id="roll">Roll the credits</button>
+    </div>
+  </div>
+  <dl class="facts">
+    <dt>Why it exists</dt><dd>Every song request tool I found needed Spotify. I use Apple Music.</dd>
+    <dt>The hard part</dt><dd>Controlling Apple Music kept pulling me out of full-screen games. Requests now play through a hidden player, and my own music picks up again after.</dd>
+    <dt>Proof</dt><dd>Song requests, chat replies and viewer clips have all run on real broadcasts.</dd>
+    <dt>In this demo</dt><dd>The camera, the song card and the 3D credits are the real ones. The viewers and songs are made up.</dd>
+    <dt>Built with</dt><dd>Node.js, Electron, WebSockets, Puppeteer, Three.js and OBS, with TikTok and Twitch live chat</dd>
+  </dl>
+</section>
+
+<section class="apart" aria-labelledby="apart"><div class="pin">
+  <div><h2 id="apart">How the show gets behind me</h2><p>The camera goes into OBS twice. The top copy has its background cut out, which leaves a gap for the 3D to play in.</p></div>
+  <div class="stackup"><div class="deck" id="deck">
+    <div class="ply"><div class="fill"><img src="img/room.webp" width="1280" height="704" alt="My streaming room" loading="lazy"></div><b>1. The camera</b></div>
+    <div class="ply"><div class="fill"><img src="img/show-layer.webp" width="1280" height="704" alt="3D leaderboard on a see-through background" loading="lazy"></div><b>2. The 3D show</b></div>
+    <div class="ply"><div class="fill"><img src="img/me.webp" width="1280" height="704" alt="Me at my desk with the background removed" loading="lazy"></div><b>3. Me, cut out</b></div>
+  </div></div>
+</div></section>
+
+<section id="clip-poster">
+  <div class="side">
+    <h2>Clip Poster</h2>
+    <p>One video in, four platforms out: YouTube, TikTok, Instagram and Snapchat. Post a clip, then pull the plug while it uploads.</p>
+    <label class="plug"><input type="checkbox" id="net"><span class="track" aria-hidden="true"></span><span>Cut the internet</span></label>
+    <label class="plug small"><input type="checkbox" id="refuse"><span class="track" aria-hidden="true"></span><span>Make TikTok refuse the post</span></label>
+    <p class="tell" id="netsay" role="status">Start here: choose Post now at the bottom of the app, press Review 4 posts, then post it.</p>
+  </div>
+  <div class="app" id="app-poster" data-name="Clip Poster">
+    <div class="tools"><button class="btn quiet full" type="button">Full screen</button></div>
+    <div class="view"><iframe data-src="apps/clip-poster/index.html" title="Clip Poster, running with pretend servers"></iframe><button class="go phone" type="button"><span class="btn">Open Clip Poster</span></button></div>
+  </div>
+  <dl class="facts">
+    <dt>Tested by breaking it</dt><dd>27 automated tests drop the connection at every step and close the app halfway through an upload. Each video still goes up exactly once.</dd>
+    <dt>When one fails</dt><dd>The other three stay live, and only the failed one is tried again.</dd>
+    <dt>In this demo</dt><dd>The app's own screen, posting code and my real clips, talking to pretend servers. Nothing gets posted.</dd>
+    <dt>Built with</dt><dd>Electron, Node.js, the YouTube Data API, OAuth 2.0 and REST APIs</dd>
+  </dl>
+</section>
+
+<section id="battle-planner">
+  <div class="tour" id="tour"><div class="pin">
+    <div class="strip"><h2>Battle Planner</h2><ol id="steps"><li data-on>Pick one of 57 boss fights.</li><li>Build a team from 31 heroes.</li><li>Tick the gear you actually own.</li><li>Read the plan it writes for that exact team.</li></ol></div>
+    <div class="app" id="app-planner" data-name="Battle Planner">
+      <div class="tools"><button class="btn quiet full" type="button">Full screen</button></div>
+      <div class="view"><iframe data-src="apps/planner/index.html" title="Battle Planner"></iframe><button class="go" type="button"><span class="btn">Use the app</span></button></div>
+    </div>
+  </div></div>
+  <dl class="facts">
+    <dt>What it is</dt><dd>A team builder for the game The Seven Deadly Sins: Origin. That was the whole app, not a recording.</dd>
+    <dt>Tested with</dt><dd>500 random teams per run. Every one has to get a complete, readable plan, and in the latest run they all did.</dd>
+    <dt>Checked against</dt><dd>The game's own data: skill names, numbers and cooldowns in 93 fight scripts.</dd>
+    <dt>Built with</dt><dd>React, JavaScript, a rules engine and data pipelines</dd>
+    <dt>Not official</dt><dd>A fan project, not affiliated with Netmarble. Game names and artwork belong to their owners.</dd>
+  </dl>
+</section>
+
+<section id="more" aria-labelledby="moreh">
+  <h2 class="vh" id="moreh">School and side work</h2>
+  <article class="slab agent" id="agent">
+    <div><h3>Recipe and Grocery Agent</h3><p>An MCP server with 10 tools, so an AI can find recipes, price them at a real store and fill a cart. A solo take-home challenge, finished in 33 hours with 30 unit tests.</p><p class="stack">Python, FastMCP, Playwright, GraphQL, pytest</p><a href="https://github.com/diyalla/recipe-grocery-agent">See the code</a></div>
+    <div class="talk"><p class="q">How much will the ingredients cost me at Safeway? I'm in zip code 94105.</p><table><caption class="vh">Prices the agent found for Pad Thai</caption><tbody><tr><th scope="row">Rice noodles</th><td>$2.19</td></tr><tr><th scope="row">Butter</th><td>$4.69</td></tr><tr><th scope="row">Chicken breast</th><td>$12.49</td></tr><tr><th scope="row">Vegetable oil, &frac14; cup</th><td>$0.39</td></tr><tr class="sum"><th scope="row">Pad Thai for six, so far</th><td>$19.76</td></tr></tbody></table><p class="note">From a recorded run in April 2026. It priced four of the ingredients.</p></div>
+  </article>
+  <article class="slab health" id="health">
+    <div><h3>Mooshu Health</h3><p>Patient records and vitals for iOS, Android and Windows, with charts that show how each patient is trending. A solo project, app and server.</p><p class="stack">Flutter, Dart, REST API, fl_chart</p></div>
+    <div class="pics"><img src="img/health-patients.webp" width="720" height="1558" alt="A list of made-up patients marked stable, follow-up or critical" loading="lazy"><img src="img/health-chart.webp" width="720" height="1084" alt="A blood pressure chart with its lowest, average and highest readings" loading="lazy"></div>
+  </article>
+  <article class="slab cart" id="smartcart">
+    <div><h3>SmartCart</h3><p>A team capstone: an Android app that compares grocery prices between stores. My part was the map of the three closest stores, barcode lookup, a clearer comparison screen and the front-end tests.</p><p class="stack">Kotlin, REST API, OpenFoodFacts, Google Maps</p></div>
+    <div class="pics"><img src="img/smartcart.webp" width="720" height="1294" alt="SmartCart's home screen with search, price comparison and nearby stores" loading="lazy"></div>
+  </article>
+  <article class="slab advice" id="badadvice">
+    <div><h3>BadAdvice</h3><p>A team project: an Android app that gives terrible advice on purpose. I connected it to the Llama 3.1 AI model, so answers type out live, and finished the home screen widget.</p><p class="stack">Kotlin, Jetpack Compose, Llama 3.1 on Groq, Glance</p></div>
+    <div class="pics"><img src="img/badadvice.webp" width="720" height="800" alt="The app saying: Never apologize. It shows weakness." loading="lazy"></div>
+  </article>
+</section>
+
+<section id="credits-roll" aria-label="Credits for your visit"><canvas id="endshow" role="img" aria-label="3D credits thanking you for what you did on this page"></canvas><button class="btn quiet" id="again" type="button" hidden>Play it again</button></section>
+
+<section id="contact">
+  <h2 class="vh">Contact</h2>
+  <a class="mail" href="mailto:deinmaiyalla15@gmail.com">deinmaiyalla15<wbr>@gmail.com</a>
+  <dl class="facts">
+    <dt>Looking for</dt><dd>Software developer roles. I'm in Scarborough, Ontario, and open to moving within the province.</dd>
+    <dt>Elsewhere</dt><dd><a href="https://linkedin.com/in/deinmaiyalla">LinkedIn</a> <a href="https://github.com/diyalla">GitHub</a></dd>
+    <dt>Built without Claude</dt><dd>Recipe and Grocery Agent and Mooshu Health, both on my own. SmartCart and BadAdvice, with teammates, where we split the work and merged it through GitHub.</dd>
+    <dt>Built with Claude Code</dt><dd>Stream Hub, Clip Poster and Battle Planner. I decide what gets built and how it should behave, use it for real, and send it back until it holds up.</dd>
+    <dt>Studied</dt><dd>Mobile Application Development, Centennial College, 2026, GPA 3.8<br>Software Engineering Technician, Centennial College, 2025<br>BSc Computer Science, Nile University of Nigeria, 2021</dd>
+  </dl>
+</section>
+</main>
+</body>
+</html>

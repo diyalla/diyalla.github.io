@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Clip Poster</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="ui.css">
+<style>
+/* The Windows app is never narrower than 900px. This is only so it can be tried on a phone. */
+@media (max-width: 760px) {
+  body { font-size: 16px; }
+  .top { flex-wrap: wrap; gap: 10px; padding: 10px 14px; }
+  .top h1 { margin-right: auto; }
+  .pills { order: 5; width: 100%; margin: 0; gap: 8px 14px; }
+  button { min-height: 44px; }
+  button.link { min-height: 0; }
+  input, select, textarea { font-size: 16px; }
+  .shell { display: block; overflow: auto; }
+  .list { display: flex; gap: 6px; overflow: auto hidden; border-right: 0; border-bottom: 1px solid var(--line); }
+  .list > * { flex: none; }
+  .list .clip { width: 210px; }
+  main { overflow: visible !important; }
+  .detail { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .ditem, .prow .slot { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .seg { flex-wrap: wrap; }
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Clip Poster</h1>
+  <div id="pills" class="pills"></div>
+  <button id="scheduleBtn" class="primary" type="button">Schedule all</button>
+  <button id="connectionsBtn" type="button" aria-pressed="false">Connections</button>
+</header>
+<div id="warning" class="banner" role="alert" hidden></div>
+<div class="shell">
+  <nav id="list" class="list" aria-label="Clips"></nav>
+  <main id="main" tabindex="-1"></main>
+</div>
+<dialog id="dialog" aria-labelledby="dialogTitle"></dialog>
+<div id="toast" class="toast" role="status" hidden></div>
+<script src="engine.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>

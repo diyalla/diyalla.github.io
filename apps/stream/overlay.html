@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- The song card from Stream Hub, unchanged apart from two things: the page beside it sends the songs, and it scales to fit. -->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Song Requests Overlay</title>
+<!--
+  Add as a Browser Source / Link source:  http://localhost:7788/overlay   (about 520 x 860)
+  Options (add to the URL):
+    ?pos=tl            corner the card is pinned to: tl (default), tr, bl, br. It grows away from that corner.
+    &queue=6           how many "up next" songs to list (default 6, 0 hides the list)
+    &hint=0            hide the "!play song - artist" line
+    &scale=1.2         make everything bigger or smaller
+    &always=1          keep the card visible even when nothing is playing
+    &platform=twitch   word the "who can request" line for one platform (twitch or tiktok)
+    &accent=77b96c     fixed accent colour (hex) instead of matching the album art
+    &demo=1            show sample songs so you can position and size it
+    &preview=1         dark background, for looking at it in a normal browser
+-->
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; background: transparent; overflow: hidden; }
+  body { font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; color: #fff; --accent: #fa3c5a; --accent-rgb: 250, 60, 90; }
+  body.preview { background: #15171c; }
+  /* The card is pinned to one corner and never moves; it only grows away from that corner. */
+  #root { position: absolute; width: 500px; padding: 26px; }
+  .tl { top: 0; left: 0; transform-origin: top left; }
+  .tr { top: 0; right: 0; transform-origin: top right; }
+  .bl { bottom: 0; left: 0; transform-origin: bottom left; }
+  .br { bottom: 0; right: 0; transform-origin: bottom right; }
+
+  .panel { position: relative; border-radius: 22px; overflow: hidden; background: rgba(13, 14, 18, .9);
+    border: 1px solid rgba(255, 255, 255, .1); box-shadow: 0 14px 40px rgba(0, 0, 0, .5), 0 0 0 1px rgba(var(--accent-rgb), .18), 0 0 46px rgba(var(--accent-rgb), .16);
+    transition: opacity .5s ease, transform .5s cubic-bezier(.2, .8, .2, 1), box-shadow 1s; }
+  .panel.hidden { opacity: 0; transform: translateY(18px) scale(.98); pointer-events: none; }
+  .backdrop { position: absolute; inset: -60px; background-size: cover; background-position: center; filter: blur(46px) saturate(1.7); opacity: .55; transition: opacity .8s; }
+  .backdrop.b { opacity: 0; }
+  .shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(13, 14, 18, .35), rgba(13, 14, 18, .82)); }
+
+  /* ---- now playing ---- */
+  .now { position: relative; display: flex; gap: 18px; align-items: center; padding: 18px 18px 14px; }
+  .artwrap { position: relative; width: 124px; height: 124px; flex: none; }
+  .art { position: absolute; inset: 0; border-radius: 16px; background: #24262d center/cover; box-shadow: 0 10px 26px rgba(0, 0, 0, .6), 0 0 30px rgba(var(--accent-rgb), .35); }
+  .art.swap { animation: artIn .7s cubic-bezier(.2, .9, .2, 1); }
+  @keyframes artIn { from { transform: scale(.72) rotate(-8deg); opacity: 0; } }
+  .meta { min-width: 0; flex: 1; }
+  .label { display: flex; align-items: center; gap: 9px; font-size: 12px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; color: var(--accent); transition: color 1s; }
+  .eq { display: flex; gap: 3px; align-items: flex-end; height: 14px; }
+  .eq i { width: 3px; border-radius: 2px; background: var(--accent); transform-origin: bottom; animation: eq 1s ease-in-out infinite; height: 100%; transition: background 1s; }
+  .eq i:nth-child(2) { animation-duration: .7s; animation-delay: -.3s; }
+  .eq i:nth-child(3) { animation-duration: 1.2s; animation-delay: -.6s; }
+  .eq i:nth-child(4) { animation-duration: .85s; animation-delay: -.15s; }
+  @keyframes eq { 0%, 100% { transform: scaleY(.25); } 50% { transform: scaleY(1); } }
+  .paused .eq i { animation-play-state: paused; transform: scaleY(.25); }
+  .clip { overflow: hidden; white-space: nowrap; -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); mask-image: linear-gradient(90deg, #000 88%, transparent); }
+  .title { font-size: 27px; font-weight: 800; line-height: 1.18; margin-top: 5px; letter-spacing: -.01em; text-shadow: 0 2px 10px rgba(0, 0, 0, .5); }
+  .title span, .artist span { display: inline-block; padding-right: 30px; }
+  .scroll span { animation: marquee var(--dur, 9s) ease-in-out infinite alternate; }
+  @keyframes marquee { 0%, 18% { transform: translateX(0); } 82%, 100% { transform: translateX(var(--shift, 0px)); } }
+  .artist { font-size: 17px; font-weight: 500; color: rgba(255, 255, 255, .82); margin-top: 1px; }
+  .by { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; margin-top: 9px; padding: 4px 11px 4px 5px; border-radius: 99px;
+    background: rgba(255, 255, 255, .12); font-size: 13.5px; font-weight: 600; white-space: nowrap; }
+  .by:empty { display: none; }
+  .by b { overflow: hidden; text-overflow: ellipsis; }
+  .plat { font-size: 10px; font-weight: 800; letter-spacing: .08em; padding: 2px 7px; border-radius: 99px; text-transform: uppercase; flex: none; }
+  .plat.tiktok { background: #fff; color: #111; }
+  .plat.twitch { background: #9146ff; color: #fff; }
+  .plat.you { background: var(--accent); color: #0d0e12; }
+  .swapText { animation: textIn .55s cubic-bezier(.2, .8, .2, 1); }
+  @keyframes textIn { from { opacity: 0; transform: translateX(16px); } }
+
+  .prog { position: relative; padding: 0 18px 14px; }
+  .bar { height: 5px; border-radius: 5px; background: rgba(255, 255, 255, .16); overflow: hidden; }
+  .fill { height: 100%; width: 0; border-radius: 5px; background: linear-gradient(90deg, rgba(var(--accent-rgb), .75), var(--accent)); box-shadow: 0 0 12px rgba(var(--accent-rgb), .8); transition: width .5s linear, background 1s; }
+  .times { display: flex; justify-content: space-between; font-size: 12px; font-weight: 600; color: rgba(255, 255, 255, .62); margin-top: 5px; font-variant-numeric: tabular-nums; }
+
+  /* ---- up next ---- */
+  .next { position: relative; padding: 12px 14px 8px; border-top: 1px solid rgba(255, 255, 255, .1); background: rgba(0, 0, 0, .22); }
+  .next h4 { display: flex; justify-content: space-between; font-size: 11.5px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; color: rgba(255, 255, 255, .62); padding: 0 4px 6px; }
+  .row { display: flex; align-items: center; gap: 11px; padding: 6px 6px; border-radius: 12px; animation: rowIn .45s cubic-bezier(.2, .8, .2, 1) backwards; }
+  .row:first-of-type { background: rgba(var(--accent-rgb), .16); }
+  @keyframes rowIn { from { opacity: 0; transform: translateY(10px); } }
+  .row .n { width: 22px; height: 22px; line-height: 22px; border-radius: 50%; text-align: center; font-size: 12px; font-weight: 800; background: rgba(255, 255, 255, .12); flex: none; font-variant-numeric: tabular-nums; }
+  .row:first-of-type .n { background: var(--accent); color: #0d0e12; }
+  .row .a { width: 42px; height: 42px; border-radius: 8px; background: #24262d center/cover; flex: none; box-shadow: 0 3px 8px rgba(0, 0, 0, .4); }
+  .row .t { min-width: 0; flex: 1; }
+  .row .t1 { font-size: 15.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .t2 { font-size: 13px; color: rgba(255, 255, 255, .68); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .who { max-width: 130px; font-size: 12.5px; font-weight: 600; color: rgba(255, 255, 255, .85); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; text-align: right; }
+  .more { font-size: 12.5px; font-weight: 600; color: rgba(255, 255, 255, .6); padding: 5px 6px 2px; text-align: center; }
+  .hint { position: relative; padding: 10px 16px 12px; font-size: 14px; font-weight: 500; color: rgba(255, 255, 255, .85); text-align: center; border-top: 1px solid rgba(255, 255, 255, .1); background: rgba(0, 0, 0, .3); }
+  .hint code { font-family: inherit; font-weight: 800; color: #0d0e12; background: var(--accent); padding: 2px 9px; border-radius: 7px; transition: background 1s; white-space: nowrap; }
+
+  /* ---- chat feedback ---- */
+  /* Pop-ups float next to the card (below it when pinned to the top, above it when pinned to the
+     bottom) so they never push the card around. */
+  #toasts { position: absolute; left: 26px; right: 26px; display: flex; flex-direction: column; gap: 8px; }
+  .tl #toasts, .tr #toasts { top: 100%; margin-top: -14px; }
+  .bl #toasts, .br #toasts { bottom: 100%; margin-bottom: -14px; flex-direction: column-reverse; }
+  .toast { display: flex; align-items: center; gap: 12px; padding: 10px 14px 10px 10px; border-radius: 16px;
+    background: rgba(13, 14, 18, .94); border: 1px solid rgba(74, 222, 128, .55); box-shadow: 0 8px 24px rgba(0, 0, 0, .45), 0 0 22px rgba(74, 222, 128, .2);
+    animation: toastIn .5s cubic-bezier(.2, .9, .2, 1); transition: opacity .4s, transform .4s; }
+  .toast.warn { border-color: rgba(251, 191, 36, .55); box-shadow: 0 8px 24px rgba(0, 0, 0, .45), 0 0 22px rgba(251, 191, 36, .16); }
+  .toast.out { opacity: 0; transform: translateX(-20px); }
+  .toast .pic { width: 46px; height: 46px; border-radius: 9px; flex: none; background: rgba(74, 222, 128, .18) center/cover; display: grid; place-items: center; font-size: 22px; font-weight: 800; color: #4ade80; }
+  .toast.warn .pic { background-color: rgba(251, 191, 36, .16); color: #fbbf24; }
+  .toast.saved { border-color: rgba(56, 189, 248, .6); box-shadow: 0 8px 24px rgba(0, 0, 0, .45), 0 0 22px rgba(56, 189, 248, .22); }
+  .toast.saved .pic { background-color: rgba(56, 189, 248, .16); color: #38bdf8; }
+  .toast .tx { min-width: 0; }
+  .toast .k { font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: #4ade80; }
+  .toast.warn .k { color: #fbbf24; }
+  .toast.saved .k { color: #38bdf8; }
+  .toast .m { font-size: 15px; font-weight: 600; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  @keyframes toastIn { from { opacity: 0; transform: translateX(-30px) scale(.96); } }
+</style>
+</head>
+<body>
+<div id="root" class="tl">
+  <div id="toasts"></div>
+  <div class="panel hidden" id="card">
+    <div class="backdrop" id="bdA"></div><div class="backdrop b" id="bdB"></div><div class="shade"></div>
+    <div class="now" id="now">
+      <div class="artwrap"><div class="art" id="art"></div></div>
+      <div class="meta">
+        <div class="label"><span class="eq"><i></i><i></i><i></i><i></i></span><span id="label">Now playing</span></div>
+        <div class="title clip" id="title"><span></span></div>
+        <div class="artist clip" id="artist"><span></span></div>
+        <div class="by" id="by"></div>
+      </div>
+    </div>
+    <div class="prog" id="prog">
+      <div class="bar"><div class="fill" id="fill"></div></div>
+      <div class="times"><span id="t0"></span><span id="t1"></span></div>
+    </div>
+    <div class="next" id="next"></div>
+    <div class="hint" id="hint"></div>
+  </div>
+</div>
+<script>
+const q = new URLSearchParams(location.search);
+const $ = (id) => document.getElementById(id);
+const root = $('root');
+root.className = ['tl', 'tr', 'bl', 'br'].includes(q.get('pos')) ? q.get('pos') : 'tl';
+let SCALE = innerWidth / 520;
+const TOAST_ROOM = 170;   // space kept free for up to two pop-ups
+root.style.transform = `scale(${SCALE})`;
+if (q.get('preview') === '1') document.body.classList.add('preview');
+const MAX_NEXT = q.has('queue') ? Math.max(0, Number(q.get('queue')) || 0) : 6;
+const SHOW_HINT = q.get('hint') !== '0';
+const ALWAYS = q.get('always') === '1';
+const FIXED_ACCENT = /^[0-9a-f]{6}$/i.test(q.get('accent') || '') ? q.get('accent') : null;
+
+const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+const fmt = (s) => { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+const norm = (s) => String(s || '').toLowerCase().replace(/\(.*?\)|\[.*?\]/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim();
+const bg = (el, url) => { const v = url ? `url("${url}")` : ''; if (el.dataset.u !== v) { el.dataset.u = v; el.style.backgroundImage = v; return true; } return false; };
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+const platformOf = (x) => !x || !x.uid ? null : x.uid.startsWith('twitch:') ? 'twitch' : 'tiktok';
+function platTag(p) { return p ? el('span', 'plat ' + p, p === 'twitch' ? 'Twitch' : 'TikTok') : null; }
+
+// ---- accent colour taken from the album art ----
+function setAccent(r, g, b) {
+  document.body.style.setProperty('--accent', `rgb(${r}, ${g}, ${b})`);
+  document.body.style.setProperty('--accent-rgb', `${r}, ${g}, ${b}`);
+}
+if (FIXED_ACCENT) setAccent(...[0, 2, 4].map(i => parseInt(FIXED_ACCENT.slice(i, i + 2), 16)));
+function accentFrom(url) {
+  if (FIXED_ACCENT || !url) return;
+  const img = new Image();
+  img.crossOrigin = 'anonymous';
+  img.onload = () => {
+    try {
+      const c = document.createElement('canvas'); c.width = c.height = 24;
+      const cx = c.getContext('2d'); cx.drawImage(img, 0, 0, 24, 24);
+      const d = cx.getImageData(0, 0, 24, 24).data;
+      let best = null, bestScore = -1;
+      for (let i = 0; i < d.length; i += 4) {
+        const r = d[i], g = d[i + 1], b = d[i + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+        const score = (mx - mn) * (mx > 70 ? 1 : .3);            // vivid and not too dark
+        if (score > bestScore) { bestScore = score; best = [r, g, b]; }
+      }
+      if (!best || bestScore < 40) return setAccent(250, 60, 90);
+      const mx = Math.max(...best), k = mx < 200 ? 200 / mx : 1;   // lift dark colours so text stays readable
+      setAccent(...best.map(v => Math.min(255, Math.round(v * k + 20))));
+    } catch (e) {}
+  };
+  img.src = url;
+}
+
+// ---- long titles slide back and forth ----
+function setText(box, text) {
+  const span = box.firstElementChild;
+  if (span.textContent === text) return false;
+  span.textContent = text;
+  box.classList.remove('scroll');
+  requestAnimationFrame(() => {
+    const over = span.scrollWidth - box.clientWidth;
+    if (over > 4) { box.style.setProperty('--shift', `-${over}px`); box.style.setProperty('--dur', `${Math.max(6, over / 22)}s`); box.classList.add('scroll'); }
+  });
+  return true;
+}
+function replay(node, cls) { node.classList.remove(cls); void node.offsetWidth; node.classList.add(cls); }
+
+let bdFlip = false, lastQueueKey = '';
+function render(s) {
+  const np = s.nowPlaying, cur = s.current;
+  const isReq = cur && (!np || (np.id && np.id === cur.id) || norm(np.title) === norm(cur.title));
+  const song = isReq ? { ...cur, artwork: cur.artwork || (np && np.artwork) } : np;
+  const active = song && ['playing', 'paused', 'loading', 'waiting', 'seeking', 'stalled'].includes(s.playback.state);
+  $('card').classList.toggle('hidden', !(active || ALWAYS || s.queue.length));
+  $('card').classList.toggle('paused', s.playback.state !== 'playing');
+
+  if (song && (active || isReq)) {
+    $('label').textContent = s.playback.state === 'paused' ? 'Paused' : 'Now playing';
+    const changed = setText($('title'), song.title);
+    setText($('artist'), song.artist);
+    if (changed) { replay($('title'), 'swapText'); replay($('artist'), 'swapText'); }
+    const by = $('by');
+    const key = isReq ? cur.requestedBy + '|' + cur.uid : '';
+    if (by.dataset.k !== key) {
+      by.dataset.k = key;
+      by.replaceChildren(...(isReq && cur.requestedBy ? [platTag(platformOf(cur)) || el('span', 'plat you', 'Request'), el('b', '', cur.requestedBy)] : []));
+    }
+    if (bg($('art'), song.artwork)) {
+      replay($('art'), 'swap');
+      accentFrom(song.artwork);
+      const a = bdFlip ? $('bdA') : $('bdB'), b = bdFlip ? $('bdB') : $('bdA');   // crossfade the blurred background
+      bg(a, song.artwork); a.classList.remove('b'); b.classList.add('b'); bdFlip = !bdFlip;
+    }
+    const d = s.playback.duration || 0, t = Math.min(s.playback.time || 0, d);
+    $('prog').style.display = '';
+    $('fill').style.width = d ? (t / d * 100) + '%' : '0';
+    $('t0').textContent = fmt(t); $('t1').textContent = d ? '-' + fmt(d - t) : '';
+  } else {
+    $('label').textContent = 'Song requests';
+    setText($('title'), s.queue.length ? 'Starting soon' : 'Queue is open');
+    setText($('artist'), s.queue.length ? '' : 'Request a song in chat');
+    $('by').replaceChildren(); $('by').dataset.k = '';
+    bg($('art'), 'icon.png');
+    $('prog').style.display = 'none';
+  }
+
+  const next = $('next');
+  const list = s.queue.slice(0, MAX_NEXT);
+  const qKey = list.map(x => x.qid).join(',') + '|' + s.queue.length;
+  next.style.display = MAX_NEXT && s.queue.length ? '' : 'none';
+  if (qKey !== lastQueueKey) {
+    const old = new Set(lastQueueKey.split('|')[0].split(','));
+    lastQueueKey = qKey;
+    next.replaceChildren();
+    if (MAX_NEXT && s.queue.length) {
+      const h = el('h4'); h.append(el('span', '', 'Up next'), el('span', '', s.queue.length + (s.queue.length === 1 ? ' song' : ' songs')));
+      next.append(h);
+      list.forEach((x, i) => {
+        const row = el('div', 'row');
+        if (old.has(x.qid)) row.style.animation = 'none'; else row.style.animationDelay = (i * 60) + 'ms';
+        const a = el('div', 'a'); bg(a, x.artwork);
+        const t = el('div', 't');
+        t.append(el('div', 't1', x.title), el('div', 't2', x.artist));
+        row.append(el('div', 'n', i + 1), a, t, el('div', 'who', x.requestedBy));
+        next.append(row);
+      });
+      next.append(el('div', 'more'));
+    }
+  }
+
+  queueLen = s.queue.length;
+
+  const hint = $('hint');
+  hint.style.display = SHOW_HINT ? '' : 'none';
+  if (SHOW_HINT) {
+    // Say who can request. With Twitch connected and different rules, name both platforms.
+    const WHO = { everyone: 'everyone', followers: 'followers', subs: 'subs', mods: 'mods', streamer: null };
+    const tk = WHO[s.whoCanRequest], twRule = WHO[s.twitchWhoCanRequest];
+    const tw = s.twitch && s.twitch.channel ? twRule : undefined;
+    const only = q.get('platform');
+    const one = (r) => r === 'everyone' ? 'Type ' : r ? cap(r) + ': type ' : null;
+    let lead, tail = ' to request';
+    if (only === 'twitch') lead = one(twRule);
+    else if (only === 'tiktok' || tw === undefined || s.whoCanRequest === s.twitchWhoCanRequest) lead = one(tk);
+    else { lead = [tk && 'TikTok ' + tk, tw && 'Twitch ' + tw].filter(Boolean).join(' · ') + '  '; tail = ''; }   // short, so it fits one line
+    hint.style.display = lead === null ? 'none' : '';
+    const cmd = `${(s.commands && s.commands[0]) || '!play'} song - artist`;
+    if (lead !== null && hint.dataset.k !== lead + cmd) {
+      hint.dataset.k = lead + cmd;
+      hint.replaceChildren(document.createTextNode(lead), el('code', '', cmd), document.createTextNode(tail));
+    }
+  }
+}
+
+// Never run off the edge of the browser source: show fewer up-next rows when space runs out
+// (the rest are counted in "+N more").
+let queueLen = 0;
+function fit() {
+  const card = $('card'), rows = [...$('next').querySelectorAll('.row')], more = $('next').querySelector('.more');
+  const room = innerHeight / SCALE - 52 - TOAST_ROOM;
+  rows.forEach((r) => { r.style.display = ''; });
+  let shown = rows.length;
+  const setMore = () => { if (more) { const n = queueLen - shown; more.textContent = n > 0 ? `+${n} more in the queue` : ''; more.style.display = n > 0 ? '' : 'none'; } };
+  setMore();
+  while (shown > 1 && card.offsetHeight > room) { rows[--shown].style.display = 'none'; setMore(); }
+}
+addEventListener('resize', () => { SCALE = innerWidth / 520; root.style.transform = `scale(${SCALE})`; fit(); });
+
+function toast(t) {
+  const warn = t.kind === 'warn', clip = t.kind === 'clip';
+  const box = el('div', 'toast' + (warn ? ' warn' : clip ? ' saved' : ''));
+  const pic = el('div', 'pic', t.artwork ? '' : (warn ? '!' : clip ? '✂' : '+'));
+  if (t.artwork) pic.style.backgroundImage = `url("${t.artwork}")`;
+  const tx = el('div', 'tx');
+  tx.append(el('div', 'k', t.title ? t.title : warn ? (/removed|skipped/.test(t.text) ? 'Queue update' : 'Not added') : 'Added to queue'), el('div', 'm', t.text));
+  box.append(pic, tx);
+  $('toasts').append(box);
+  while ($('toasts').children.length > 2) $('toasts').firstChild.remove();
+  setTimeout(() => { box.classList.add('out'); setTimeout(() => box.remove(), 450); }, 6500);
+}
+
+addEventListener('message', (e) => { if (e.source !== parent || !e.data) return; const m = e.data; if (m.type === 'state') { render(m.data); fit(); } else if (m.type === 'toast') toast(m.data); });
+if (parent !== window) parent.postMessage({ from: 'overlay' }, '*');
+
+</script>
+</body>
+</html>
