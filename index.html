@@ -12,7 +12,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap">
 <link rel="stylesheet" href="css/site.css">
-<script src="js/core.js" defer></script><script src="js/cam.js" defer></script><script src="js/wall.js" defer></script><script src="js/hub.js" defer></script><script src="js/apps.js" defer></script><script src="js/end.js" defer></script>
+<script src="js/core.js" defer></script><script src="js/cam.js" defer></script><script src="js/wall.js" defer></script><script src="js/hub.js" defer></script><script src="js/apps.js" defer></script><script src="js/school.js" defer></script>
+<script src="js/end.js" defer></script>
 </head>
 <body>
 
@@ -111,21 +112,62 @@
 
 <section id="more" aria-labelledby="moreh">
   <h2 class="vh" id="moreh">School and side work</h2>
+
   <article class="slab agent" id="agent">
-    <div><h3>Recipe and Grocery Agent</h3><p>An MCP server with 10 tools, so an AI can find recipes, price them at a real store and fill a cart. A solo take-home challenge, finished in 33 hours with 30 unit tests.</p><p class="stack">Python, FastMCP, Playwright, GraphQL, pytest</p><a href="https://github.com/diyalla/recipe-grocery-agent">See the code</a></div>
+    <div class="tell"><h3>Recipe and Grocery Agent</h3><p>An AI you can ask what dinner will cost. I built the 10 tools it uses to find a recipe, price it at a real store and fill the cart. A solo take-home challenge, finished in 33 hours.</p><p class="stack">Python, FastMCP, Playwright, GraphQL, pytest</p><a href="https://github.com/diyalla/recipe-grocery-agent">See the code</a></div>
     <div class="talk"><p class="q">How much will the ingredients cost me at Safeway? I'm in zip code 94105.</p><table><caption class="vh">Prices the agent found for Pad Thai</caption><tbody><tr><th scope="row">Rice noodles</th><td>$2.19</td></tr><tr><th scope="row">Butter</th><td>$4.69</td></tr><tr><th scope="row">Chicken breast</th><td>$12.49</td></tr><tr><th scope="row">Vegetable oil, &frac14; cup</th><td>$0.39</td></tr><tr class="sum"><th scope="row">Pad Thai for six, so far</th><td>$19.76</td></tr></tbody></table><p class="note">From a recorded run in April 2026. It priced four of the ingredients.</p></div>
+    <div class="try"><label for="line">Recipes are written for people. Type an ingredient and see what the agent reads.</label><input id="line" type="text" autocomplete="off" spellcheck="false" maxlength="90" value="1 1/2 lb boneless, skinless chicken breast, diced"><div class="picks"><button class="btn" type="button" data-line="3-4 cloves garlic, minced">garlic</button><button class="btn" type="button" data-line="1 (15 ounce) can black beans, rinsed and drained">black beans</button><button class="btn" type="button" data-line="salt and pepper to taste">salt and pepper</button></div><dl id="readout" aria-live="polite"></dl></div>
+    <dl class="facts">
+      <dt>The hard part</dt><dd>Instacart has no public price list. Plain requests gave me product names with no prices, because the store only shows prices after a script in the page sets a cookie. So the agent opens a real browser first, takes that cookie and keeps it for an hour.</dd>
+      <dt>What I got wrong first</dt><dd>I sent the price requests the usual way and got errors back. Watching the site's own traffic showed it sends them differently, and copying that fixed it.</dd>
+      <dt>Fair prices</dt><dd>A quarter cup of oil shouldn't cost a whole bottle, so it charges for the part you use. When it can't convert the units it charges the full pack and says so.</dd>
+      <dt>While you're away</dt><dd>A second program keeps checking prices and flags changes over 10%. A change over 25% is marked urgent, and the same alert is never saved twice.</dd>
+      <dt>Tested by</dt><dd>30 tests on the ingredient reader above.</dd>
+    </dl>
   </article>
+
   <article class="slab health" id="health">
-    <div><h3>Mooshu Health</h3><p>Patient records and vitals for iOS, Android and Windows, with charts that show how each patient is trending. A solo project, app and server.</p><p class="stack">Flutter, Dart, REST API, fl_chart</p></div>
+    <div class="tell"><h3>Mooshu Health</h3><p>A clinic's patient list that sorts itself. Staff add a reading, and the app decides who is stable, who needs a follow-up and who is critical. I built the app and its server on my own.</p><p class="stack">Flutter, Dart, Node.js, Express, MongoDB, fl_chart</p></div>
+    <div class="try" id="vitals"><p>Move the readings. This is the rule my server uses.</p>
+      <label><span>Age <output></output></span><input type="range" name="age" min="18" max="95" value="42"></label>
+      <label><span>Blood pressure, top number <output></output></span><input type="range" name="systolic" min="80" max="200" value="134"></label>
+      <label><span>Heart rate <output></output></span><input type="range" name="heartRate" min="40" max="140" value="76"></label>
+      <label><span>Oxygen <output></output></span><input type="range" name="oxygenSaturation" min="85" max="100" value="97" data-unit="%"></label>
+      <label><span>Temperature <output></output></span><input type="range" name="temperature" min="36" max="41" step="0.1" value="36.8" data-unit="&deg;C"></label>
+      <p id="state" role="status">Stable</p></div>
     <div class="pics"><img src="img/health-patients.webp" width="720" height="1558" alt="A list of made-up patients marked stable, follow-up or critical" loading="lazy"><img src="img/health-chart.webp" width="720" height="1084" alt="A blood pressure chart with its lowest, average and highest readings" loading="lazy"></div>
+    <dl class="facts">
+      <dt>The rule I changed</dt><dd>At first a patient kept the worst status they'd ever had, so one bad reading last month left them critical forever. Now the newest record decides.</dd>
+      <dt>Age matters</dt><dd>Move the age to 65 above. The same blood pressure turns into a follow-up, because the limits get tighter for older patients.</dd>
+      <dt>How it grew</dt><dd>The server started out saving to a file. I moved it to a MongoDB database, so records, alerts and charts all read from one place.</dd>
+      <dt>Tested by</dt><dd>102 passing tests, on the status rules, the patient data and the sign-in screen.</dd>
+      <dt>Not finished</dt><dd>Sign-in is a demo account. It's a student project with made-up patients, and not medical advice.</dd>
+    </dl>
   </article>
+
   <article class="slab cart" id="smartcart">
-    <div><h3>SmartCart</h3><p>A team capstone: an Android app that compares grocery prices between stores. My part was the map of the three closest stores, barcode lookup, a clearer comparison screen and the front-end tests.</p><p class="stack">Kotlin, REST API, OpenFoodFacts, Google Maps</p></div>
+    <div class="tell"><h3>SmartCart</h3><p>An Android app for finding where your groceries cost less. This was a team capstone, and my part was the store map, barcode lookup, a clearer comparison screen and the tests.</p><p class="stack">Kotlin, Google Maps, OpenFoodFacts, REST API</p></div>
     <div class="pics"><img src="img/smartcart.webp" width="720" height="1294" alt="SmartCart's home screen with search, price comparison and nearby stores" loading="lazy"></div>
+    <div class="try"><p>Find your three closest stores, from the app's own list.</p><div class="picks" role="group" aria-label="Start from"><button class="btn" type="button" data-from="centennial">Centennial College</button><button class="btn" type="button" data-from="union">Union Station</button><button class="btn" type="button" data-from="pearson">Pearson Airport</button></div><ol id="near" aria-live="polite"></ol><button class="btn" type="button" id="allstores">Reset stores</button></div>
+    <dl class="facts">
+      <dt>The map</dt><dd>It takes your location, measures the distance to every store you haven't disabled, and pins the closest three. Disable one and the next closest takes its place. Favourites turn yellow.</dd>
+      <dt>Looking things up</dt><dd>A barcode goes straight to that exact product. Typed words are looser, so the app looks for a product that matches all of them before it settles for the first result.</dd>
+      <dt>When there's no price</dt><dd>The product database knows what something is, but not what it costs. The app shows the product and marks the price as not available.</dd>
+      <dt>Working as a team</dt><dd>We each built on our own branch and merged through pull requests on GitHub.</dd>
+      <dt>Tested by</dt><dd>40 tests I wrote, on totals, shopping lists, sessions and the sign-in screen.</dd>
+    </dl>
   </article>
+
   <article class="slab advice" id="badadvice">
-    <div><h3>BadAdvice</h3><p>A team project: an Android app that gives terrible advice on purpose. I connected it to the Llama 3.1 AI model, so answers type out live, and finished the home screen widget.</p><p class="stack">Kotlin, Jetpack Compose, Llama 3.1 on Groq, Glance</p></div>
+    <div class="tell"><h3>BadAdvice</h3><p>An Android app that is wrong on purpose. A team project: I connected the AI, made its answers type out live, and got the home screen widget refreshing by itself.</p><p class="stack">Kotlin, Jetpack Compose, Llama 3.1 on Groq, WorkManager, Glance</p></div>
+    <div class="try"><p class="bubble"><span id="says" aria-hidden="true">Never apologize. It shows weakness. &#128170;</span><span id="heard" class="vh" role="status">Never apologize. It shows weakness.</span></p><button class="btn" id="bad" type="button">Give me worse advice</button><p class="note">These are the lines the app keeps for when it's offline.</p></div>
     <div class="pics"><img src="img/badadvice.webp" width="720" height="800" alt="The app saying: Never apologize. It shows weakness." loading="lazy"></div>
+    <dl class="facts">
+      <dt>The hard part</dt><dd>Android won't repeat a background job more often than every 15 minutes. I wanted new advice every 10 seconds, so each refresh books the next one, and the chain stops when you remove the widget.</dd>
+      <dt>The bug I had to avoid</dt><dd>Android counts a job as active while it runs, so asking it to keep the existing job would skip the next refresh. Telling it to replace the job keeps the chain going.</dd>
+      <dt>Typing live</dt><dd>The answer arrives in small pieces, and each one goes on screen as it lands. You start reading before the AI has finished.</dd>
+      <dt>Not repeating itself</dt><dd>Every request carries the earlier advice, with an instruction never to give the same one twice.</dd>
+    </dl>
   </article>
 </section>
 
